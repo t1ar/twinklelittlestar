@@ -15,7 +15,7 @@
         @forelse ($communities as $community)
             <a href="{{ route('communities.show', $community) }}"
                class="block bg-white p-4 rounded-lg shadow-sm hover:shadow-md transition">
-                <div class="font-semibold text-gray-900">c/{{ $community->name }}</div>
+                <div class="font-semibold text-gray-900">t/{{ $community->name }}</div>
                 <p class="text-sm text-gray-600">{{ $community->description }}</p>
                 <p class="text-xs text-gray-400 mt-1">
                     {{ $community->members_count }} members · {{ $community->posts_count }} posts
