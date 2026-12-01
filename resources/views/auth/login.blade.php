@@ -115,7 +115,5 @@
              onerror="this.style.display='none';"
              class="max-h-[82vh] w-auto object-contain person-glow select-none">
     </aside>
-
-    <script src="{{ asset('js/login.js') }}"></script>
 </body>
 </html>

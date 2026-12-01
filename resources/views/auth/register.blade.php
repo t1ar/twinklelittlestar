@@ -146,7 +146,5 @@
              onerror="this.style.display='none';"
              class="max-h-[88vh] w-auto object-contain person-glow select-none">
     </aside>
-
-    <script src="{{ asset('js/register.js') }}"></script>
 </body>
 </html>
