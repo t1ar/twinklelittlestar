@@ -5,7 +5,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const password = document.getElementById('password');
     const confirmPassword = document.getElementById('password_confirmation');
     const terms = document.getElementById('terms');
-    const tncLink = document.getElementById('tncLink') || document.querySelector('a[href*="tnc" i]');
+
+    const starField = document.getElementById('starField');
+    const tncModal = document.getElementById('tncModal');
+    const openTncModalBtn = document.getElementById('openTncModalBtn');
+    const closeTncModalBtn = document.getElementById('closeTncModalBtn');
+    const cancelTncModalBtn = document.getElementById('cancelTncModalBtn');
+    const agreeTncModalBtn = document.getElementById('agreeTncModalBtn');
 
     const usernameError = document.getElementById('usernameError');
     const emailError = document.getElementById('emailError');
@@ -14,26 +20,62 @@ document.addEventListener('DOMContentLoaded', () => {
     const termsError = document.getElementById('termsError');
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    let hasAgreedTerms = Boolean(terms?.checked);
 
-    // Toggle lihat / sembunyikan password
+    if (terms && !hasAgreedTerms) {
+        terms.checked = false;
+    }
+
+    if (starField) {
+        const totalStars = 85;
+        const sizes = [1, 1.5, 2, 2.5];
+        const colors = ['#F8F6EE', '#C7D2E0', '#F0D79A'];
+
+        for (let i = 0; i < totalStars; i++) {
+            const star = document.createElement('span');
+            const size = sizes[Math.floor(Math.random() * sizes.length)];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+
+            const leftPct = 41 + Math.random() * 57;
+            const topPct = 3 + Math.random() * 94;
+            const duration = (2.4 + Math.random() * 4.2).toFixed(2) + 's';
+            const delay = (-Math.random() * 5).toFixed(2) + 's';
+
+            star.className = 'sky-star';
+            star.style.width = size + 'px';
+            star.style.height = size + 'px';
+            star.style.left = leftPct.toFixed(2) + '%';
+            star.style.top = topPct.toFixed(2) + '%';
+            star.style.backgroundColor = color;
+            star.style.boxShadow = size >= 2 ? `0 0 ${size * 2.5}px rgba(248, 246, 238, 0.45)` : 'none';
+            star.style.animationDuration = duration;
+            star.style.animationDelay = delay;
+
+            starField.appendChild(star);
+        }
+    }
+
     document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const inputId = btn.getAttribute('data-toggle-password');
-            const input = document.getElementById(inputId);
+        const inputId = btn.getAttribute('data-toggle-password');
+        const input = document.getElementById(inputId);
+        const eyeOpen = btn.querySelector('.eye-open');
+        const eyeClosed = btn.querySelector('.eye-closed');
+
+        function syncEyeIcon() {
             if (!input) return;
+            const isVisible = input.type === 'text';
+            eyeOpen?.classList.toggle('hidden', !isVisible);
+            eyeClosed?.classList.toggle('hidden', isVisible);
+        }
 
-            const isHidden = input.type === 'password';
-            input.type = isHidden ? 'text' : 'password';
+        syncEyeIcon();
 
-            const eyeOpen = btn.querySelector('.eye-open');
-            const eyeClosed = btn.querySelector('.eye-closed');
-            eyeOpen?.classList.toggle('hidden', isHidden);
-            eyeClosed?.classList.toggle('hidden', !isHidden);
+        btn.addEventListener('click', () => {
+            if (!input) return;
+            input.type = input.type === 'password' ? 'text' : 'password';
+            syncEyeIcon();
         });
     });
-
-    // balik dari halaman T&C
-    let hasAgreedTerms = Boolean(terms?.checked) || localStorage.getItem('tls_terms_agreed') === 'true';
 
     function toggleMsg(el, show, resetDefault = false) {
         if (!el) return;
@@ -43,46 +85,95 @@ document.addEventListener('DOMContentLoaded', () => {
         el.classList.toggle('is-visible', show);
     }
 
+    function openTncModal() {
+        tncModal?.classList.remove('hidden');
+    }
+
+    function closeTncModal() {
+        tncModal?.classList.add('hidden');
+    }
+
+    openTncModalBtn?.addEventListener('click', openTncModal);
+    closeTncModalBtn?.addEventListener('click', closeTncModal);
+    cancelTncModalBtn?.addEventListener('click', closeTncModal);
+
+    tncModal?.addEventListener('click', (e) => {
+        if (e.target === tncModal) {
+            closeTncModal();
+        }
+    });
+
+    agreeTncModalBtn?.addEventListener('click', () => {
+        hasAgreedTerms = true;
+        if (terms) {
+            terms.checked = true;
+        }
+        toggleMsg(termsError, false, true);
+        closeTncModal();
+    });
+
+    terms?.addEventListener('click', (e) => {
+        if (!hasAgreedTerms) {
+            e.preventDefault();
+            terms.checked = false;
+            if (termsError) {
+                termsError.textContent = 'Baca & klik I Agree pada Terms and Conditions dulu.';
+            }
+            toggleMsg(termsError, true);
+        }
+    });
+
+    terms?.addEventListener('change', () => {
+        if (!hasAgreedTerms) {
+            terms.checked = false;
+            if (termsError) {
+                termsError.textContent = 'Baca & klik I Agree pada Terms and Conditions dulu.';
+            }
+            toggleMsg(termsError, true);
+            return;
+        }
+
+        toggleMsg(termsError, !terms.checked, true);
+    });
+
     function validateForm(checkAll = true, resetServerMsg = false) {
         let valid = true;
 
         if (checkAll) {
-            if (!username.value.trim()) {
+            if (!username?.value.trim()) {
                 toggleMsg(usernameError, true, resetServerMsg);
                 valid = false;
             } else {
                 toggleMsg(usernameError, false);
             }
 
-            if (!email.value.trim() || !emailPattern.test(email.value.trim())) {
+            if (!email?.value.trim() || !emailPattern.test(email.value.trim())) {
                 toggleMsg(emailError, true, resetServerMsg);
                 valid = false;
             } else {
                 toggleMsg(emailError, false);
             }
 
-            if (password.value.length < 8) {
+            if ((password?.value.length || 0) < 8) {
                 toggleMsg(passwordError, true, resetServerMsg);
                 valid = false;
             } else {
                 toggleMsg(passwordError, false);
             }
 
-            if (!terms.checked) {
-                if (termsError) {
-                    termsError.textContent = hasAgreedTerms
-                        ? 'Centang persetujuan terlebih dahulu.'
-                        : 'Baca & klik Agree pada Terms and Conditions dulu.';
+            if (!terms?.checked || !hasAgreedTerms) {
+                if (termsError && !hasAgreedTerms) {
+                    termsError.textContent = 'Baca & klik I Agree pada Terms and Conditions dulu.';
                 }
-                toggleMsg(termsError, true);
+                toggleMsg(termsError, true, hasAgreedTerms && resetServerMsg);
                 valid = false;
             } else {
                 toggleMsg(termsError, false);
             }
         }
 
-        if (confirmPassword.value.length > 0 || checkAll) {
-            if (password.value !== confirmPassword.value || !confirmPassword.value) {
+        if ((confirmPassword?.value.length || 0) > 0 || checkAll) {
+            if (password?.value !== confirmPassword?.value || !confirmPassword?.value) {
                 toggleMsg(confirmError, true, resetServerMsg);
                 valid = false;
             } else {
@@ -93,57 +184,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return valid;
     }
 
-    // Simpan sementara sebelum pindah ke halaman T&C
-    tncLink?.addEventListener('click', () => {
-        sessionStorage.setItem('tls_reg_username', username.value);
-        sessionStorage.setItem('tls_reg_email', email.value);
-    });
-
-    // Kembali dari halaman T&C
-    const savedUsername = sessionStorage.getItem('tls_reg_username');
-    if (savedUsername !== null && username) {
-        username.value = savedUsername;
-        sessionStorage.removeItem('tls_reg_username');
-    }
-
-    const savedEmail = sessionStorage.getItem('tls_reg_email');
-    if (savedEmail !== null && email) {
-        email.value = savedEmail;
-        sessionStorage.removeItem('tls_reg_email');
-    }
-
-    if (localStorage.getItem('tls_terms_agreed') === 'true' && terms) {
-        hasAgreedTerms = true;
-        terms.checked = true;
-        toggleMsg(termsError, false);
-        localStorage.removeItem('tls_terms_agreed');
-    }
-
     username?.addEventListener('input', () => toggleMsg(usernameError, !username.value.trim(), true));
     email?.addEventListener('input', () => toggleMsg(emailError, !emailPattern.test(email.value.trim()), true));
     password?.addEventListener('input', () => {
         toggleMsg(passwordError, password.value.length < 8, true);
-        if (confirmPassword.value.length > 0) validateForm(false, true);
+        if ((confirmPassword?.value.length || 0) > 0) validateForm(false, true);
     });
     confirmPassword?.addEventListener('input', () => validateForm(false, true));
 
-    terms?.addEventListener('change', () => {
-        if (!hasAgreedTerms) {
-            terms.checked = false;
-            if (termsError) {
-                termsError.textContent = 'Baca & klik Agree pada Terms and Conditions dulu.';
-            }
-            toggleMsg(termsError, true);
-            return;
-        }
-
-        if (termsError) {
-            termsError.textContent = 'Centang persetujuan terlebih dahulu.';
-        }
-        toggleMsg(termsError, !terms.checked);
-    });
-
-    // Submit ke route('register') jika valid
     form?.addEventListener('submit', function (e) {
         if (!validateForm(true, true)) {
             e.preventDefault();

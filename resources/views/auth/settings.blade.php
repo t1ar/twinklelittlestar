@@ -1,3 +1,9 @@
+<?php
+    $user = auth()->user();$rawUsername = $user->username ?? ($user->name ?? 'user');
+    $cleanUsername = ltrim((string) $rawUsername, '@');$displayName = $user->name ?? $cleanUsername;
+    $userEmail =$user->email ?? '';
+    $userBio =$user->bio ?? '';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,47 +15,21 @@
             document.documentElement.classList.add('light-theme');
         }
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Borel&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/css/anu.css', 'resources/js/settings.js'])
 </head>
-<body class="min-h-screen w-full bg-[#142852] relative overflow-x-hidden overflow-y-auto text-[#F8F6EE] py-8 px-4 sm:px-6 transition-colors duration-200">
+<body class="min-h-screen w-full bg-[#0A1026] relative overflow-x-hidden overflow-y-auto text-[#F8F6EE] py-8 px-4 sm:px-6 transition-colors duration-200">
 
-    <div class="night-stars hidden md:block fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <div class="absolute top-14 left-[12%] w-1 h-1 bg-[#F0D79A] rounded-full opacity-70 animate-pulse"></div>
-        <div class="absolute top-28 right-24 w-1.5 h-1.5 bg-[#F8F6EE] rounded-full opacity-60 animate-pulse"></div>
-        <div class="absolute bottom-24 left-[20%] w-1 h-1 bg-[#C7D2E0] rounded-full opacity-50"></div>
-        <div class="absolute top-1/2 right-16 w-1 h-1 bg-[#F0D79A] rounded-full opacity-80 animate-pulse"></div>
+    <div id="starField" class="night-stars hidden md:block fixed inset-0 pointer-events-none z-[1] overflow-hidden" aria-hidden="true"></div>
 
-        <div class="star-lane" style="top: 12%; left: 15%;">
-            <div class="shooting-line" style="animation-delay: 0.5s;"></div>
-        </div>
-        <div class="star-lane" style="top: 20%; left: 88%;">
-            <div class="shooting-line" style="animation-delay: 2.2s;"></div>
-        </div>
-        <div class="star-lane" style="top: 58%; left: 92%;">
-            <div class="shooting-line" style="animation-delay: 1.4s;"></div>
-        </div>
-    </div>
-
-    <main id="settingsContainer" class="relative z-10 w-full max-w-4xl mx-auto bg-gradient-to-br from-[#254A7A] via-[#142852] to-[#0A1026] shadow-[0_18px_45px_rgba(10,16,38,0.85)] border border-[#D4B06A]/35 rounded-xl px-6 py-7 md:px-10 md:py-8 transition-colors duration-200">
+    <main id="settingsContainer" class="relative z-10 w-full max-w-4xl mx-auto bg-[#142852] shadow-[0_18px_45px_rgba(10,16,38,0.85)] border border-[#D4B06A]/35 rounded-xl px-6 py-7 md:px-10 md:py-8 transition-colors duration-200">
 
         <div class="flex items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <a id="logoBackLink" href="{{ url('/dashboard') }}" title="Kembali" class="inline-block transition-transform duration-200 hover:scale-105">
-                    <img src="{{ asset('img/little_star.png') }}"
-                         alt="Logo"
-                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                         class="h-10 w-auto object-contain">
-                    <div class="hidden w-10 h-10 bg-[#C7D2E0] text-[#0A1026] font-semibold text-xs items-center justify-center rounded-sm">
-                        logo
-                    </div>
-                </a>
-                <h1 id="settingsTitle" class="text-xl md:text-2xl font-bold text-[#F8F6EE] text-glow tracking-wide">
-                    Settings
-                </h1>
-            </div>
+            <h1 id="settingsTitle" class="text-xl md:text-2xl font-bold text-[#F8F6EE] text-glow tracking-wide">
+                Settings
+            </h1>
 
-            <a id="backNavBtn" href="{{ url('/dashboard') }}"
+            <a id="backNavBtn" href="{{ url('/homepage') }}"
                class="theme-btn-outline text-xs font-medium text-[#C7D2E0] hover:text-[#F0D79A] border border-[#C7D2E0]/30 px-3.5 py-1.5 rounded-md transition-colors">
                 &larr; Back Home
             </a>
@@ -57,13 +37,15 @@
 
         <div class="w-full h-[1.5px] bg-[#D4B06A] my-5"></div>
 
+        <!-- banner notif perubahan -->
         <div id="statusBanner" class="hidden mb-5 px-4 py-2.5 rounded-md bg-[#0A1026]/80 border border-[#D4B06A] text-xs text-[#F0D79A] flex items-center justify-between">
-            <span id="statusMessage">Changes saved successfully.</span>
+            <span id="statusMessage">Changes saved</span>
             <button type="button" id="closeBanner" class="theme-text-secondary hover:opacity-80 ml-3 cursor-pointer">&times;</button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
 
+            <!-- navbar tab settings -->
             <aside class="theme-card md:col-span-4 bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-2 md:p-3 flex md:flex-col items-center md:items-stretch gap-1.5 overflow-x-auto no-scrollbar">
                 <button type="button" data-tab="profile-panel"
                     class="settings-tab shrink-0 md:w-full text-left px-3.5 py-2 md:py-2.5 rounded-full md:rounded-md text-xs font-semibold bg-[#D4B06A] text-[#0A1026] transition-colors cursor-pointer">
@@ -79,7 +61,7 @@
                 </button>
                 <button type="button" data-tab="about-panel"
                     class="settings-tab theme-tab-idle shrink-0 md:w-full text-left px-3.5 py-2 md:py-2.5 rounded-full md:rounded-md text-xs font-medium text-[#C7D2E0] hover:text-[#F0D79A] transition-colors cursor-pointer">
-                    About Twinkle
+                    About
                 </button>
 
                 <div class="theme-divider shrink-0 md:w-full md:pt-1.5 md:mt-0.5 md:border-t border-l md:border-l-0 pl-1.5 md:pl-0 border-[#C7D2E0]/20 flex md:flex-col items-center md:items-stretch gap-1">
@@ -94,9 +76,11 @@
                 </div>
             </aside>
 
-            <div class="md:col-span-8 min-h-[340px] md:min-h-[390px] flex flex-col justify-start">
+            <!-- settings -->
+            <div class="md:col-span-8 min-h-[430px] md:min-h-[460px] flex flex-col justify-start">
 
-                <section id="profile-panel" class="settings-panel w-full theme-card bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-5 md:p-6">
+                <!-- profile -->
+                <section id="profile-panel" class="settings-panel min-h-[430px] md:min-h-[460px] w-full theme-card bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-5 md:p-6">
                     <div class="flex items-center justify-between mb-4">
                         <h2 class="theme-text-secondary text-base font-semibold text-[#F0D79A]">Profile Information</h2>
                         <button type="button" id="editProfileBtn"
@@ -105,55 +89,81 @@
                         </button>
                     </div>
 
+                    <!-- liat profil -->
                     <div id="profileDisplayView" class="space-y-3">
+                        <div class="theme-field-box bg-[#0A1026]/55 border border-[#C7D2E0]/15 rounded-md px-3.5 py-2.5 flex items-center gap-3.5">
+                            <div class="w-14 h-14 rounded-full overflow-hidden bg-[#142852] border border-[#D4B06A]/50 shrink-0 flex items-center justify-center">
+                                <img id="disp_avatar" src="" alt="Foto Profil" class="hidden w-full h-full object-cover">
+                                <span id="disp_avatar_placeholder" class="text-xs font-semibold text-[#F0D79A]">Foto</span>
+                            </div>
+                            <div>
+                                <span class="theme-field-label block text-[11px] uppercase tracking-wider text-[#C7D2E0]/75">pp</span>
+                            </div>
+                        </div>
+
                         <div class="theme-field-box bg-[#0A1026]/55 border border-[#C7D2E0]/15 rounded-md px-3.5 py-2.5">
                             <span class="theme-field-label block text-[11px] uppercase tracking-wider text-[#C7D2E0]/75">Username</span>
-                            <p id="disp_username" class="theme-field-value text-sm font-medium text-[#F8F6EE] mt-0.5">@Saylly</p>
+                            <p id="disp_username" class="theme-field-value text-sm font-medium text-[#F8F6EE] mt-0.5">{{ '@' . $cleanUsername }}</p>
                         </div>
 
                         <div class="theme-field-box bg-[#0A1026]/55 border border-[#C7D2E0]/15 rounded-md px-3.5 py-2.5">
                             <span class="theme-field-label block text-[11px] uppercase tracking-wider text-[#C7D2E0]/75">Display Name</span>
-                            <p id="disp_name" class="theme-field-value text-sm font-medium text-[#F8F6EE] mt-0.5">Mau ayam</p>
+                            <p id="disp_name" class="theme-field-value text-sm font-medium text-[#F8F6EE] mt-0.5">{{ $displayName }}</p>
                         </div>
 
                         <div class="theme-field-box bg-[#0A1026]/55 border border-[#C7D2E0]/15 rounded-md px-3.5 py-2.5">
                             <span class="theme-field-label block text-[11px] uppercase tracking-wider text-[#C7D2E0]/75">Email</span>
-                            <p id="disp_email" class="theme-field-value text-sm font-medium text-[#F8F6EE] mt-0.5">awokawokawok@gmail.com</p>
+                            <p id="disp_email" class="theme-field-value text-sm font-medium text-[#F8F6EE] mt-0.5">{{ $userEmail }}</p>
                         </div>
 
                         <div class="theme-field-box bg-[#0A1026]/55 border border-[#C7D2E0]/15 rounded-md px-3.5 py-2.5">
                             <span class="theme-field-label block text-[11px] uppercase tracking-wider text-[#C7D2E0]/75">Bio</span>
-                            <p id="disp_bio" class="theme-text-secondary text-sm text-[#C7D2E0] mt-0.5 italic">No bio added yet.</p>
+                            <p id="disp_bio" class="theme-text-secondary text-sm text-[#C7D2E0] mt-0.5 {{ $userBio ? '' : 'italic' }}">{{ $userBio ?: 'No bio added yet.' }}</p>
                         </div>
                     </div>
 
-                    <form id="profileForm" method="POST" novalidate class="hidden space-y-3">
+                    <!-- edit profil -->
+                    <form id="profileForm" method="POST" enctype="multipart/form-data" novalidate class="hidden space-y-3">
                         @csrf
+
+                        <!-- ganti foto profil -->
+                        <div class="theme-field-box bg-[#0A1026]/55 border border-[#C7D2E0]/15 rounded-md px-3.5 py-2.5 flex items-center gap-3.5">
+                            <div class="w-14 h-14 rounded-full overflow-hidden bg-[#142852] border border-[#D4B06A]/50 shrink-0 flex items-center justify-center">
+                                <img id="edit_avatar_preview" src="" alt="Preview Foto" class="hidden w-full h-full object-cover">
+                                <span id="edit_avatar_placeholder" class="text-xs font-semibold text-[#F0D79A]">Photo</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <label for="set_avatar" class="theme-field-label block text-xs font-medium text-[#C7D2E0] mb-1">Change profile photo</label>
+                                <input type="file" id="set_avatar" name="avatar" accept="image/*"
+                                    class="block w-full text-xs text-[#C7D2E0] file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border file:border-[#D4B06A]/60 file:text-xs file:font-semibold file:bg-[#0A1026]/60 file:text-[#F0D79A] hover:file:bg-[#D4B06A] hover:file:text-[#0A1026] cursor-pointer">
+                            </div>
+                        </div>
+
                         <div>
                             <label for="set_username" class="theme-field-label block text-xs font-medium text-[#C7D2E0] mb-1">Username</label>
-                            <input type="text" id="set_username" name="username" value="Saylly"
+                            <input type="text" id="set_username" name="username" value="{{ $cleanUsername }}"
                                 class="theme-input w-full bg-[#C7D2E0]/15 border-b border-[#C7D2E0]/60 focus:border-[#F0D79A] text-[#F8F6EE] text-sm px-3 py-1.5 focus:outline-none transition-colors">
-                            <p id="setUsernameError" class="field-error">Username tidak boleh kosong.</p>
+                            <p id="setUsernameError" class="field-error">Username is required</p>
                         </div>
 
                         <div>
                             <label for="set_name" class="theme-field-label block text-xs font-medium text-[#C7D2E0] mb-1">Display Name</label>
-                            <input type="text" id="set_name" name="name" value="Mau ayam"
+                            <input type="text" id="set_name" name="name" value="{{ $displayName }}"
                                 class="theme-input w-full bg-[#C7D2E0]/15 border-b border-[#C7D2E0]/60 focus:border-[#F0D79A] text-[#F8F6EE] text-sm px-3 py-1.5 focus:outline-none transition-colors">
-                            <p id="setNameError" class="field-error">Display name tidak boleh kosong.</p>
+                            <p id="setNameError" class="field-error">Display name is required</p>
                         </div>
 
                         <div>
                             <label for="set_email" class="theme-field-label block text-xs font-medium text-[#C7D2E0] mb-1">Email</label>
-                            <input type="email" id="set_email" name="email" value="awokawokawok@gmail.com"
+                            <input type="email" id="set_email" name="email" value="{{ $userEmail }}"
                                 class="theme-input w-full bg-[#C7D2E0]/15 border-b border-[#C7D2E0]/60 focus:border-[#F0D79A] text-[#F8F6EE] text-sm px-3 py-1.5 focus:outline-none transition-colors">
-                            <p id="setEmailError" class="field-error">Format email tidak valid.</p>
+                            <p id="setEmailError" class="field-error">Invalid email format</p>
                         </div>
 
                         <div>
                             <label for="set_bio" class="theme-field-label block text-xs font-medium text-[#C7D2E0] mb-1">Bio</label>
                             <textarea id="set_bio" name="bio" rows="3" placeholder="Tell other stars about yourself..."
-                                class="theme-input w-full bg-[#C7D2E0]/15 border-b border-[#C7D2E0]/60 focus:border-[#F0D79A] text-[#F8F6EE] text-sm px-3 py-1.5 focus:outline-none transition-colors resize-none"></textarea>
+                                class="theme-input w-full bg-[#C7D2E0]/15 border-b border-[#C7D2E0]/60 focus:border-[#F0D79A] text-[#F8F6EE] text-sm px-3 py-1.5 focus:outline-none transition-colors resize-none">{{ $userBio }}</textarea>
                         </div>
 
                         <div class="pt-2 flex items-center justify-end gap-2.5">
@@ -163,17 +173,16 @@
                             </button>
                             <button type="submit"
                                 class="px-6 py-2 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#0A1026] font-bold text-xs rounded-md btn-glow transition-all duration-200 cursor-pointer">
-                                Save Profile
+                                Save 
                             </button>
                         </div>
                     </form>
                 </section>
 
-                <!-- Password -->
-                <section id="password-panel" class="settings-panel w-full theme-card hidden bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-5 md:p-6">
+                <!-- password -->
+                <section id="password-panel" class="settings-panel min-h-[430px] md:min-h-[460px] w-full theme-card hidden bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-5 md:p-6">
                     <div class="flex items-center justify-between gap-2 mb-3">
                         <h2 class="theme-text-secondary text-base font-semibold text-[#F0D79A]">Password</h2>
-                        <!-- Diarahkan ke /forgot-password sesuai nama file forgot-password.blade.php -->
                         <a id="forgotPassLink" href="{{ url('/forgot-password') }}"
                            class="text-xs font-medium text-[#5B8DEF] hover:text-[#F0D79A] underline transition-colors">
                             Forgot password?
@@ -192,7 +201,7 @@
                                     Verify
                                 </button>
                             </div>
-                            <p id="currPassError" class="field-error">Masukkan password lama terlebih dahulu.</p>
+                            <p id="currPassError" class="field-error">Enter current password</p>
                         </div>
 
                         <div id="newPasswordFields" class="opacity-50 pointer-events-none space-y-3 pt-1 transition-opacity">
@@ -212,7 +221,7 @@
                                         </svg>
                                     </button>
                                 </div>
-                                <p id="newPassError" class="field-error">Password baru minimal 8 karakter.</p>
+                                <p id="newPassError" class="field-error">New password at least 8 characters</p>
                             </div>
 
                             <div>
@@ -231,21 +240,21 @@
                                         </svg>
                                     </button>
                                 </div>
-                                <p id="confirmNewPassError" class="field-error">Konfirmasi password baru tidak sama.</p>
+                                <p id="confirmNewPassError" class="field-error">New password do not match</p>
                             </div>
 
                             <div class="pt-2 flex justify-end">
                                 <button type="submit" id="savePasswordBtn" disabled
                                     class="px-6 py-2 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#0A1026] font-bold text-xs rounded-md btn-glow transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-                                    Update Password
+                                    Update
                                 </button>
                             </div>
                         </div>
                     </form>
                 </section>
 
-                <!-- Theme  -->
-                <section id="theme-panel" class="settings-panel w-full theme-card hidden bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-5 md:p-6 space-y-4">
+                <!-- theme -->
+                <section id="theme-panel" class="settings-panel min-h-[430px] md:min-h-[460px] w-full theme-card hidden bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-5 md:p-6 space-y-4">
                     <div>
                         <h2 class="theme-text-secondary text-base font-semibold text-[#F0D79A]">Theme</h2>
                     </div>
@@ -267,26 +276,22 @@
                     </div>
                 </section>
 
-                <!-- About -->
-                <section id="about-panel" class="settings-panel w-full theme-card hidden bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-5 md:p-6 space-y-4">
-                    <div class="flex items-center gap-3">
-                        <img src="{{ asset('img/little_star.png') }}"
-                             alt="Twinkle Little Star"
-                             onerror="this.style.display='none';"
-                             class="h-9 w-auto object-contain">
-                        <div>
-                            <h2 class="theme-text-secondary text-base font-semibold text-[#F0D79A]">About Twinkle Little Star</h2>
-                        </div>
+                <!-- about -->
+                <section id="about-panel" class="settings-panel min-h-[430px] md:min-h-[460px] w-full theme-card hidden bg-[#0A1026]/45 border border-[#C7D2E0]/15 rounded-lg p-5 md:p-6 space-y-4">
+                    <div>
+                        <h2 class="theme-text-secondary text-base font-semibold text-[#F0D79A]">About</h2>
                     </div>
 
-                    <div id="aboutContent" class="min-h-[90px]"></div>
+                    <div id="aboutContent" class="min-h-[90px] text-xs sm:text-sm text-[#C7D2E0] leading-relaxed">
+                        A calm night-sky community space where stars share stories and connect
+                    </div>
                 </section>
 
-                <!-- Delete Account -->
-                <section id="danger-panel" class="settings-panel w-full theme-danger-card hidden bg-[#0A1026]/45 border border-red-400/30 rounded-lg p-5 md:p-6">
+                <!-- delete account -->
+                <section id="danger-panel" class="settings-panel min-h-[430px] md:min-h-[460px] w-full theme-danger-card hidden bg-[#0A1026]/45 border border-red-400/30 rounded-lg p-5 md:p-6">
                     <h2 class="theme-danger-title text-base font-semibold text-red-300 mb-1">Delete Account</h2>
                     <p class="theme-text-secondary text-xs text-[#C7D2E0] mb-5">
-                        Once your account is deleted, all of your posts, comments, and data will be permanently removed.
+                        Once your account is deleted, all of your posts, comments, and data will be permanently removed
                     </p>
 
                     <form id="deleteAccountForm" method="POST" novalidate class="space-y-3">
@@ -297,7 +302,7 @@
                             </label>
                             <input type="password" id="delete_confirm_password" name="password"
                                 class="theme-danger-input w-full bg-[#C7D2E0]/15 border-b border-red-400/50 focus:border-red-300 text-[#F8F6EE] text-sm px-3 py-1.5 focus:outline-none transition-colors">
-                            <p id="deletePassError" class="field-error">Masukkan password untuk konfirmasi penghapusan.</p>
+                            <p id="deletePassError" class="field-error">Incorrect password</p>
                         </div>
 
                         <div class="pt-2 flex justify-end">
@@ -315,26 +320,27 @@
         <div class="w-full h-[1.5px] bg-[#D4B06A] mt-6"></div>
     </main>
 
-    <!-- Log Out -->
-    <div id="logoutModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-[#0A1026]/75 px-4">
-        <div class="theme-modal-box w-full max-w-sm bg-gradient-to-br from-[#254A7A] via-[#142852] to-[#0A1026] border border-[#D4B06A]/50 rounded-xl p-6 shadow-2xl space-y-4">
+    <!-- log out -->
+    <div id="logoutModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-[#0A1026]/80 px-4">
+        <div class="w-full max-w-sm bg-[#142852] border border-[#D4B06A]/50 rounded-xl p-6 shadow-2xl space-y-4 theme-modal-box">
             <div class="space-y-1">
-                <h3 class="theme-text-secondary text-base font-bold text-[#F0D79A]">Log Out</h3>
-                <p class="theme-text-secondary text-xs text-[#C7D2E0] leading-relaxed">
+                <h3 class="text-base font-bold text-[#F0D79A]">Log Out</h3>
+                <p class="text-xs text-[#C7D2E0] leading-relaxed">
                     Are you sure you want to end your current session?
                 </p>
             </div>
 
-            <div class="flex items-center justify-end gap-2.5 pt-2">
+            <form id="logoutForm" action="{{ route('logout') }}" method="POST" class="flex items-center justify-end gap-2.5 pt-2">
+                @csrf
                 <button type="button" id="cancelLogoutBtn"
-                    class="theme-btn-outline px-4 py-1.5 rounded-md text-xs font-medium text-[#C7D2E0] border border-[#C7D2E0]/30 transition-colors cursor-pointer">
+                    class="theme-btn-outline px-4 py-1.5 rounded-md text-xs font-medium text-[#C7D2E0] border border-[#C7D2E0]/30 hover:text-[#F8F6EE] transition-colors cursor-pointer">
                     Cancel
                 </button>
-                <button type="button" id="confirmLogoutBtn"
+                <button type="submit" id="confirmLogoutBtn"
                     class="px-4 py-1.5 rounded-md text-xs font-bold bg-[#D4B06A] hover:bg-[#F0D79A] text-[#0A1026] btn-glow transition-all cursor-pointer">
-                    Yes, Log Out
+                    Yes
                 </button>
-            </div>
+            </form>
         </div>
     </div>
 </body>

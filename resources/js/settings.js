@@ -1,11 +1,40 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const starField = document.getElementById('starField');
+    if (starField) {
+        const totalStars = 75;
+        const sizes = [1, 1.5, 2, 2.5];
+        const colors = ['#F8F6EE', '#C7D2E0', '#F0D79A'];
+
+        for (let i = 0; i < totalStars; i++) {
+            const star = document.createElement('span');
+            const size = sizes[Math.floor(Math.random() * sizes.length)];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+
+            const leftPct = 1 + Math.random() * 98;
+            const topPct = 2 + Math.random() * 96;
+            const duration = (2.4 + Math.random() * 4.2).toFixed(2) + 's';
+            const delay = (-Math.random() * 5).toFixed(2) + 's';
+
+            star.className = 'sky-star';
+            star.style.width = size + 'px';
+            star.style.height = size + 'px';
+            star.style.left = leftPct.toFixed(2) + '%';
+            star.style.top = topPct.toFixed(2) + '%';
+            star.style.backgroundColor = color;
+            star.style.boxShadow = size >= 2 ? `0 0 ${size * 2.5}px rgba(248, 246, 238, 0.45)` : 'none';
+            star.style.animationDuration = duration;
+            star.style.animationDelay = delay;
+
+            starField.appendChild(star);
+        }
+    }
+
     const tabs = document.querySelectorAll('.settings-tab');
     const panels = document.querySelectorAll('.settings-panel');
     const statusBanner = document.getElementById('statusBanner');
     const statusMessage = document.getElementById('statusMessage');
     const closeBanner = document.getElementById('closeBanner');
 
-    // Menampilkan perubahan
     function showStatus(msg) {
         if (!statusBanner || !statusMessage) return;
         statusMessage.textContent = msg;
@@ -16,13 +45,20 @@ document.addEventListener('DOMContentLoaded', () => {
         statusBanner?.classList.add('hidden');
     });
 
-    // Atur pindah konten
+    // Atur pindah konten 
     tabs.forEach((tab) => {
         tab.addEventListener('click', () => {
             const targetId = tab.getAttribute('data-tab');
+            const nextPanel = document.getElementById(targetId);
 
             panels.forEach((panel) => {
                 panel.classList.toggle('hidden', panel.id !== targetId);
+                if (panel.id === targetId) {
+                    panel.style.opacity = '0';
+                    requestAnimationFrame(() => {
+                        panel.style.opacity = '1';
+                    });
+                }
             });
 
             tabs.forEach((t) => {
@@ -35,6 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
             tab.classList.add('bg-[#D4B06A]', 'text-[#0A1026]', 'font-semibold');
             tab.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
             statusBanner?.classList.add('hidden');
+            if (nextPanel) nextPanel.style.opacity = '1';
         });
     });
 
@@ -70,11 +107,17 @@ document.addEventListener('DOMContentLoaded', () => {
         el.classList.toggle('is-visible', show);
     }
 
-    // Profile
+    // Profile 
     const profileDisplayView = document.getElementById('profileDisplayView');
     const profileForm = document.getElementById('profileForm');
     const editProfileBtn = document.getElementById('editProfileBtn');
     const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+    const dispAvatar = document.getElementById('disp_avatar');
+    const dispAvatarPlaceholder = document.getElementById('disp_avatar_placeholder');
+    const editAvatarPreview = document.getElementById('edit_avatar_preview');
+    const editAvatarPlaceholder = document.getElementById('edit_avatar_placeholder');
+    const inputAvatar = document.getElementById('set_avatar');
 
     const dispUsername = document.getElementById('disp_username');
     const dispName = document.getElementById('disp_name');
@@ -86,11 +129,39 @@ document.addEventListener('DOMContentLoaded', () => {
     const inputEmail = document.getElementById('set_email');
     const inputBio = document.getElementById('set_bio');
 
+    let tempAvatarUrl = '';
+    let savedAvatarUrl = '';
+
+    function syncAvatarImg(imgEl, placeholderEl, url) {
+        if (!imgEl || !placeholderEl) return;
+        if (url) {
+            imgEl.src = url;
+            imgEl.classList.remove('hidden');
+            placeholderEl.classList.add('hidden');
+        } else {
+            imgEl.removeAttribute('src');
+            imgEl.classList.add('hidden');
+            placeholderEl.classList.remove('hidden');
+        }
+    }
+
     function setEditMode(isEditing) {
         profileDisplayView?.classList.toggle('hidden', isEditing);
         profileForm?.classList.toggle('hidden', !isEditing);
         editProfileBtn?.classList.toggle('hidden', isEditing);
     }
+
+    inputAvatar?.addEventListener('change', () => {
+        const file = inputAvatar.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            tempAvatarUrl = String(ev.target?.result || '');
+            syncAvatarImg(editAvatarPreview, editAvatarPlaceholder, tempAvatarUrl);
+        };
+        reader.readAsDataURL(file);
+    });
 
     editProfileBtn?.addEventListener('click', () => {
         if (inputUsername && dispUsername) {
@@ -105,10 +176,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (inputBio && dispBio) {
             inputBio.value = dispBio.classList.contains('italic') ? '' : dispBio.textContent;
         }
+        tempAvatarUrl = savedAvatarUrl;
+        if (inputAvatar) inputAvatar.value = '';
+        syncAvatarImg(editAvatarPreview, editAvatarPlaceholder, tempAvatarUrl);
         setEditMode(true);
     });
 
     cancelEditBtn?.addEventListener('click', () => {
+        tempAvatarUrl = savedAvatarUrl;
+        if (inputAvatar) inputAvatar.value = '';
+        syncAvatarImg(editAvatarPreview, editAvatarPlaceholder, savedAvatarUrl);
         toggleError(document.getElementById('setUsernameError'), false);
         toggleError(document.getElementById('setNameError'), false);
         toggleError(document.getElementById('setEmailError'), false);
@@ -128,6 +205,9 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleError(document.getElementById('setEmailError'), !emailValid);
 
         if (usernameVal && nameVal && emailValid) {
+            savedAvatarUrl = tempAvatarUrl;
+            syncAvatarImg(dispAvatar, dispAvatarPlaceholder, savedAvatarUrl);
+
             if (dispUsername) dispUsername.textContent = `@${usernameVal}`;
             if (dispName) dispName.textContent = nameVal;
             if (dispEmail) dispEmail.textContent = emailVal;
@@ -198,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Simpan email sebelum ke halaman forgot password
+    // Simpan email sebelum ke forgot password
     const forgotPassLink = document.getElementById('forgotPassLink');
     const dispEmailEl = document.getElementById('disp_email');
     if (forgotPassLink) {
@@ -209,11 +289,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Konfirmasi Log Out
+    // Log Out
     const logoutBtn = document.getElementById('logoutBtn');
     const logoutModal = document.getElementById('logoutModal');
     const cancelLogoutBtn = document.getElementById('cancelLogoutBtn');
     const confirmLogoutBtn = document.getElementById('confirmLogoutBtn');
+    const logoutForm = document.getElementById('logoutForm');
 
     if (logoutBtn && logoutModal) {
         logoutBtn.addEventListener('click', () => {
@@ -228,9 +309,10 @@ document.addEventListener('DOMContentLoaded', () => {
             logoutModal.classList.add('hidden');
         }
     });
-    confirmLogoutBtn?.addEventListener('click', () => {
+    confirmLogoutBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
         sessionStorage.removeItem('tls_settings_from');
-        window.location.href = '/login';
+        logoutForm?.requestSubmit();
     });
 
     // Sembunyikan password
