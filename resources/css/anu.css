@@ -2,7 +2,6 @@ body {
     font-family: 'Inter', sans-serif;
 }
 
-/* Efek Glowing pada Judul & Tombol */
 .text-glow {
     text-shadow: 0 0 18px rgba(248, 246, 238, 0.45);
 }
@@ -15,12 +14,10 @@ body {
     box-shadow: 0 0 24px rgba(240, 215, 154, 0.75);
 }
 
-/* Efek halus untuk PNG wajah di sisi kanan */
 .person-glow {
     filter: drop-shadow(0 0 28px rgba(240, 215, 154, 0.18)) drop-shadow(0 18px 36px rgba(10, 16, 38, 0.75));
 }
 
-/* Menjaga ruang pesan error tetap agar layout tidak bergeser */
 .field-error {
     display: block;
     min-height: 16px;
@@ -34,14 +31,12 @@ body {
     visibility: visible;
 }
 
-/* Wadah Miring untuk Garis Bintang Jatuh */
 .star-lane {
     position: absolute;
     transform: rotate(-35deg);
     transform-origin: left center;
 }
 
-/* Garis Bintang Jatuh Tipis Glowing */
 .shooting-line {
     width: 120px;
     height: 1.5px;
@@ -68,4 +63,305 @@ body {
         transform: translateX(-480px) scaleX(0.6);
         opacity: 0;
     }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+#settingsContainer,
+.theme-card,
+.theme-field-box,
+.theme-input,
+.theme-btn-outline,
+.settings-tab {
+    transition:
+        background-color 0.25s ease,
+        border-color 0.25s ease,
+        color 0.25s ease,
+        box-shadow 0.25s ease,
+        transform 0.2s ease;
+}
+
+.settings-panel:not(.hidden) {
+    animation: panelFadeIn 0.22s ease forwards;
+}
+
+@keyframes panelFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Tema */
+:root {
+    --bg-page: #142852;
+    --bg-surface: linear-gradient(to bottom right, #254A7A, #142852, #0A1026);
+    --bg-card: rgba(10, 16, 38, 0.45);
+    --bg-box: rgba(10, 16, 38, 0.58);
+    --bg-input: rgba(199, 210, 224, 0.15);
+    --text-main: #F8F6EE;
+    --text-muted: #C7D2E0;
+    --text-accent: #F0D79A;
+    --border-soft: rgba(199, 210, 224, 0.2);
+    --border-gold: #D4B06A;
+    --shadow-surface: 0 18px 45px rgba(10, 16, 38, 0.85);
+}
+
+html.light-theme .night-stars {
+    display: none !important;
+}
+
+html.light-theme body {
+    position: relative;
+    background-color: #ECE5D5;
+    background-image: linear-gradient(180deg, #F3EEE2 0%, #E5DCC8 100%);
+    color: #2B2124;
+}
+
+html.light-theme #settingsContainer,
+html.light-theme #lupapwPanel,
+html.light-theme #resetpwPanel {
+    background-image: linear-gradient(160deg, #FCFBF7 0%, #F5EFE2 100%);
+    color: #2B2124;
+    border: 1.5px solid #8C4A52;
+    box-shadow: 0 14px 32px rgba(43, 33, 36, 0.11);
+}
+
+html.light-theme .text-glow,
+html.light-theme .btn-glow,
+html.light-theme .btn-glow:hover {
+    text-shadow: none;
+    box-shadow: none;
+}
+
+html.light-theme #settingsTitle,
+html.light-theme .theme-heading,
+html.light-theme .theme-text-primary,
+html.light-theme .theme-field-value,
+html.light-theme #disp_username,
+html.light-theme #disp_name,
+html.light-theme #disp_email {
+    color: #2B2124 !important;
+    text-shadow: none;
+}
+
+html.light-theme .theme-text-secondary,
+html.light-theme .theme-field-label,
+html.light-theme #disp_bio,
+html.light-theme #sentEmailDisplay,
+html.light-theme #demoCodeText,
+html.light-theme h2,
+html.light-theme h3 {
+    color: #6E3842 !important;
+}
+
+html.light-theme a,
+html.light-theme button[type="button"].text-\[\#5B8DEF\] {
+    color: #7A3E48;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+html.light-theme a:hover,
+html.light-theme button[type="button"].text-\[\#5B8DEF\]:hover {
+    color: #562931;
+}
+
+html.light-theme .theme-notice p,
+html.light-theme .theme-notice span,
+html.light-theme [class*="text-[#F0D79A]"],
+html.light-theme [class*="text-[#D4B06A]"] {
+    color: #7A3E48;
+}
+
+html.light-theme .field-error {
+    color: #B91C1C !important;
+    font-weight: 500;
+}
+
+html.light-theme button[type="submit"]:not(.bg-red-600\/85) {
+    background-color: #7A3E48 !important;
+    color: #FCFBF7 !important;
+    border: 1px solid #7A3E48;
+    box-shadow: 0 3px 8px rgba(122, 62, 72, 0.18);
+    transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.light-theme button[type="submit"]:not(.bg-red-600\/85):hover:not(:disabled) {
+    background-color: #612E37 !important;
+    border-color: #612E37;
+    color: #FFFFFF !important;
+    transform: translateY(-2px);
+    box-shadow: 0 7px 14px rgba(97, 46, 55, 0.24);
+}
+
+html.light-theme .theme-btn-outline {
+    color: #7A3E48 !important;
+    border: 1px solid #8C4A52;
+    background-color: #FCFBF7 !important;
+    text-decoration: none;
+    transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+html.light-theme .theme-btn-outline:hover {
+    background-color: #7A3E48 !important;
+    border-color: #7A3E48;
+    color: #FCFBF7 !important;
+    transform: translateY(-1px);
+}
+
+/* timpa tailwind*/
+html.light-theme .theme-card {
+    background-image: linear-gradient(160deg, #FCFBF7 0%, #F5EFE2 100%) !important;
+    background-color: #FCFBF7 !important;
+    border: 1px solid #D3C3AA;
+    color: #2B2124;
+    box-shadow: 0 6px 18px rgba(43, 33, 36, 0.06);
+}
+
+html.light-theme .theme-field-box,
+html.light-theme .theme-notice {
+    background-color: #F5EFE2 !important;
+    border: 1px solid #D8C9B2;
+    border-left: 3.5px solid #8C4A52;
+    color: #2B2124;
+}
+
+html.light-theme .theme-option-btn.border-\[\#D4B06A\] {
+    border: 1.5px solid #7A3E48 !important;
+    border-left: 4px solid #7A3E48 !important;
+    background-color: #F3E9DC !important;
+    box-shadow: 0 4px 10px rgba(122, 62, 72, 0.12);
+}
+
+html.light-theme .theme-input {
+    background-color: #F5EFE2 !important;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 1.5px solid #8C4A52;
+    color: #2B2124 !important;
+}
+
+html.light-theme .theme-input::placeholder {
+    color: #8A6B70;
+}
+
+html.light-theme .theme-input:focus {
+    border-bottom-color: #562931;
+    background-color: #FFFFFF !important;
+}
+
+html.light-theme .settings-tab.bg-\[\#D4B06A\],
+html.light-theme .feed-filter-btn.bg-\[\#D4B06A\] {
+    background-color: #7A3E48 !important;
+    color: #FCFBF7 !important;
+    box-shadow: 0 3px 8px rgba(122, 62, 72, 0.2);
+}
+
+html.light-theme .theme-tab-idle {
+    color: #2B2124 !important;
+    transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+html.light-theme .theme-tab-idle:hover {
+    color: #7A3E48 !important;
+    background-color: rgba(122, 62, 72, 0.1);
+    transform: translateX(2px);
+}
+
+html.light-theme .theme-divider {
+    border-color: #D3C3AA;
+}
+
+html.light-theme #statusBanner {
+    background-color: #FCFBF7;
+    border: 1px solid #8C4A52;
+    border-left: 4px solid #7A3E48;
+    color: #2B2124;
+    box-shadow: 0 4px 12px rgba(43, 33, 36, 0.08);
+}
+
+html.light-theme .theme-modal-box {
+    background-image: linear-gradient(160deg, #FCFBF7, #F2E9DA);
+    border: 1.5px solid #8C4A52;
+}
+
+html.light-theme .theme-danger-card {
+    background-color: #FDF4F4;
+    border: 1px solid #DC2626;
+}
+
+html.light-theme .theme-danger-title,
+html.light-theme .theme-danger-tab {
+    color: #B91C1C;
+}
+
+html.light-theme .theme-danger-input {
+    background-color: #FFFFFF;
+    border-color: #DC2626;
+    color: #2B2124;
+}
+
+.home-search-wrap {
+    box-shadow: 0 8px 24px rgba(10, 16, 38, 0.28);
+}
+
+.home-search-wrap:focus-within {
+    background-color: rgba(10, 16, 38, 0.55);
+    border-color: #F0D79A;
+}
+
+.home-search-input,
+.home-search-input:focus {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+html.light-theme .home-search-wrap {
+    background-color: rgba(252, 251, 247, 0.65) !important;
+    border: 1px solid rgba(140, 74, 82, 0.75) !important;
+    box-shadow: 0 4px 12px rgba(43, 33, 36, 0.06);
+}
+
+html.light-theme .home-search-wrap:focus-within {
+    background-color: rgba(252, 251, 247, 0.9) !important;
+    border-color: #7A3E48 !important;
+}
+
+html.light-theme .home-search-input,
+html.light-theme .home-search-input:focus {
+    background-color: transparent !important;
+    border: none !important;
+    color: #2B2124 !important;
+}
+
+html.light-theme .home-search-input::placeholder {
+    color: #7A3E48;
+    opacity: 0.75;
+}
+
+html.light-theme .home-search-icon {
+    color: #7A3E48 !important;
+}
+
+.bookmark-badge {
+    background-color: rgba(10, 16, 38, 0.7) !important;
+    color: #F0D79A !important;
+}
+
+html.light-theme .bookmark-badge {
+    background-color: #7A3E48 !important;
+    color: #FCFBF7 !important;
 }

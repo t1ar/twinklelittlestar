@@ -11,14 +11,20 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
-    return view('dashboard');
+    return view('homepage');
 })->middleware(['auth', 'verified'])->name('dashboard');
+
+// TnC (publik)
+Route::view('/tnc', 'auth.tnc')->name('tnc');
 
 // Communities (public)
 Route::get('/communities', [CommunityController::class, 'index'])->name('communities.index');
 
 // Logged-in only
 Route::middleware('auth')->group(function () {
+    // Settings
+    Route::view('/settings', 'auth.settings')->name('settings');
+
     // Profile (from Breeze)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
