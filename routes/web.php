@@ -10,9 +10,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Route::get('/dashboard', function () {
+Route::get('/homepage', function () {
     return view('homepage');
-})->middleware(['auth', 'verified'])->name('dashboard');
+})->middleware(['auth', 'verified'])->name('homepage');
 
 // TnC (publik)
 Route::view('/tnc', 'auth.tnc')->name('tnc');
