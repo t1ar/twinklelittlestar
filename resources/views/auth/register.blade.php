@@ -66,13 +66,13 @@
             <form id="registerForm" action="{{ route('register') }}" method="POST" novalidate class="w-full max-w-[360px] mx-auto space-y-1.5">
                 @csrf
 
-                <!-- Username (dikirim sebagai 'name' ke Breeze) -->
+                <!-- Username -->
                 <div>
                     <label for="username" class="theme-field-label block text-xs md:text-sm font-medium text-[#C7D2E0] mb-1">Username</label>
-                    <input type="text" id="username" name="name" value="{{ old('name') }}"
+                    <input type="text" id="username" name="username" value="{{ old('username') }}"
                         class="theme-input w-full bg-[#C7D2E0]/15 border-b border-[#C7D2E0]/60 focus:border-[#F0D79A] text-[#F8F6EE] text-sm px-3 py-1.5 focus:outline-none transition-colors">
-                    <p id="usernameError" data-default-msg="Username belum diisi." class="field-error {{ $errors->has('name') ? 'is-visible' : '' }}">
-                        {{ $errors->first('name') ?: 'Username belum diisi.' }}
+                    <p id="usernameError" data-default-msg="Username belum diisi." class="field-error {{ $errors->has('username') ? 'is-visible' : '' }}">
+                        {{ $errors->first('username') ?: 'Username belum diisi.' }}
                     </p>
                 </div>
 

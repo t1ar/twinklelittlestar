@@ -71,10 +71,10 @@
                 <!-- Email -->
                 <div>
                     <label for="login_id" class="theme-field-label block text-xs md:text-sm font-medium text-[#C7D2E0] mb-1">Username/Email</label>
-                    <input type="email" id="login_id" name="email" value="{{ old('email') }}"
+                    <input type="text" id="login_id" name="login_id" value="{{ old('login_id') }}"
                         class="theme-input w-full bg-[#C7D2E0]/15 border-b border-[#C7D2E0]/60 focus:border-[#F0D79A] text-[#F8F6EE] text-sm px-3 py-1.5 focus:outline-none transition-colors">
-                    <p id="loginIdError" class="field-error {{ $errors->has('email') ? 'is-visible' : '' }}">
-                        {{ $errors->first('email') ?: 'Email belum diisi atau salah.' }}
+                    <p id="loginIdError" class="field-error {{ $errors->has('login_id') ? 'is-visible' : '' }}">
+                        {{ $errors->first('login_id') ?: 'Username atau email belum diisi atau salah.' }}
                     </p>
                 </div>
 

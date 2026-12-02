@@ -13,19 +13,26 @@ class RegistrationTest extends TestCase
     {
         $response = $this->get('/register');
 
-        $response->assertStatus(200);
+        $response->assertOk()
+            ->assertSee('name="username"', false);
     }
 
     public function test_new_users_can_register(): void
     {
         $response = $this->post('/register', [
-            'name' => 'Test User',
+            'username' => 'test-user',
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'terms' => '1',
         ]);
 
         $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', [
+            'name' => 'test-user',
+            'username' => 'test-user',
+            'email' => 'test@example.com',
+        ]);
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 }
