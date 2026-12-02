@@ -48,6 +48,7 @@
                 logo
             </div>
         </div>
+    </div>
 
         <!-- Heading -->
         <h1 class="theme-heading text-center text-2xl md:text-3xl font-bold text-[#F8F6EE] text-glow tracking-wide">

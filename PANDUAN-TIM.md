@@ -1,8 +1,8 @@
 # Panduan Pengembangan Tim — Twinkle Little Star
 
-*Panduan internal untuk tim Frontend, Backend, dan Database · Laravel 13 · Blade · Tailwind CSS 3 · MySQL · Docker (Sail)*
+*Panduan internal untuk tim Frontend, Backend, dan Database · Laravel 13 · Blade · Tailwind CSS 3 · PostgreSQL · Docker (Sail)*
 
-Bagian 1–3 wajib dibaca semua anggota. Bagian 4–6 dibaca sesuai peran. Bagian 7–10 adalah aturan kerja sama, pemecahan masalah, dan daftar perintah.
+Bagian 1–3 wajib dibaca semua anggota. Bagian 4–6 dibaca sesuai peran. Bagian 7–11 adalah aturan kerja sama, pemecahan masalah, daftar perintah, aturan tim, dan catatan deployment. Jika setup gagal, buka bagian 8 lebih dulu.
 
 ## 1. Gambaran Proyek
 
@@ -15,7 +15,7 @@ Twinkle Little Star adalah aplikasi komunitas bergaya Reddit: pengguna bisa memb
 | CSS | **Tailwind CSS 3** + plugin `@tailwindcss/forms` |
 | JavaScript | Alpine.js 3, dibundel dengan Vite |
 | Login/register | Laravel Breeze (sudah terpasang) |
-| Database | MySQL 8.4 (container Docker) |
+| Database | PostgreSQL 18 (container Docker bernama `pgsql`) |
 | Lingkungan dev | Laravel Sail (Docker) di dalam WSL2 Ubuntu |
 
 Struktur folder yang penting:
@@ -30,46 +30,70 @@ resources/js/app.js     entri JavaScript (Alpine)
 database/migrations/    definisi tabel
 database/seeders/       data awal / data contoh
 compose.yaml            konfigurasi Docker (Sail)
+.env.example            template .env (sudah berisi setelan Sail + PostgreSQL)
 ```
 
 Alur sebuah request: **URL → route (`routes/web.php`) → controller → model/database → view Blade**. Setiap peran mengerjakan satu bagian dari alur ini.
 
 ## 2. Setup Awal (semua anggota)
 
-**Prasyarat:** Windows dengan WSL2 + Ubuntu, Docker Desktop (WSL integration untuk Ubuntu aktif), Git, dan VS Code dengan ekstensi **WSL**.
+**Prasyarat:** Windows dengan WSL2 + Ubuntu, Docker Desktop yang sedang berjalan (Settings → Resources → WSL integration → aktifkan **Ubuntu**), Git, dan VS Code dengan ekstensi **WSL**.
 
-**Penting:** buka terminal **Ubuntu** (bukan PowerShell) dan simpan proyek di dalam filesystem WSL (`~/projects`), bukan di `C:\`, supaya cepat.
+**Tiga aturan sebelum mulai.** Hampir semua error setup berasal dari pelanggaran aturan ini:
+
+1. Jalankan semua perintah di terminal **Ubuntu**, di dalam **folder proyek** (`~/projects/twinklelittlestar`). Bukan di PowerShell, dan bukan di folder seperti `/mnt/c/Users/...`. Cek dengan `ls`: harus tampil `composer.json`, `artisan`, dan `compose.yaml`.
+2. **Jangan** menjalankan `php`, `composer`, atau `npm` dari Windows (PowerShell, CMD, Laragon) pada file proyek ini. Windows menulis path seperti `Z:\app\...` ke dalam `vendor/`, lalu Docker tidak bisa menemukan file (error `Failed to open stream ... Z:\`). Selalu pakai `sail ...`.
+3. Pastikan `.env` benar **sebelum** `sail up` pertama. Container PostgreSQL hanya membuat user, password, dan nama database saat pertama kali berjalan. Jika `.env` diubah sesudahnya, jalankan `sail down -v` lalu `sail up -d` (data lokal terhapus).
+
+Langkah-langkah:
 
 ```bash
 mkdir -p ~/projects && cd ~/projects
 git clone <url-repo> twinklelittlestar
 cd twinklelittlestar
+ls
 docker run --rm -u $(id -u) -v $PWD:/app composer install --ignore-platform-reqs
 cp .env.example .env
 ```
 
-Buka `.env` dan pastikan bagian database seperti ini (hapus tanda `#` di depannya):
+`.env.example` sudah berisi setelan Sail + PostgreSQL yang benar, jadi biasanya tidak perlu diubah. Periksa isinya:
+
+```bash
+grep -n "^DB_" .env
+```
+
+Hasilnya harus persis seperti ini (tanpa `#` di depan, tanpa spasi di ujung):
 
 ```text
-DB_CONNECTION=mysql
-DB_HOST=mysql
-DB_PORT=3306
+DB_CONNECTION=pgsql
+DB_HOST=pgsql
+DB_PORT=5432
 DB_DATABASE=twinklelittlestar
 DB_USERNAME=sail
 DB_PASSWORD=password
 ```
 
-Lalu jalankan:
+`DB_HOST` harus `pgsql` (p-g-s-q-l), yaitu nama service di `compose.yaml`. Salah ketik seperti `pqsql`, atau memakai `127.0.0.1`, menyebabkan error `could not translate host name`.
+
+Lalu nyalakan container dan **tunggu sampai database siap**:
 
 ```bash
 ./vendor/bin/sail up -d
+./vendor/bin/sail ps
+```
+
+Status `pgsql` harus `healthy`. Selama masih `health: starting`, tunggu 30–60 detik lalu cek lagi, dan jangan menjalankan `migrate` dulu. Setelah itu:
+
+```bash
 ./vendor/bin/sail artisan key:generate
 ./vendor/bin/sail artisan migrate
 ./vendor/bin/sail npm install
-./vendor/bin/sail npm run dev
+./vendor/bin/sail npm run build
 ```
 
-Buka `http://localhost`. Biarkan `npm run dev` berjalan di satu terminal; buka terminal Ubuntu kedua untuk perintah lain.
+Buka `http://localhost`. Jika muncul error `sessions does not exist`, berarti `migrate` belum berhasil. Jika muncul `Vite manifest not found`, berarti `npm install` dan `npm run build` belum dijalankan. Untuk mengedit tampilan, pakai `sail npm run dev` sebagai pengganti `build` (lihat 4.4). Biarkan berjalan di satu terminal dan buka terminal Ubuntu kedua untuk perintah lain.
+
+**Uji cepat:** buka `/register`, buat akun, buat komunitas, lalu buat satu post.
 
 Agar tidak mengetik path panjang, buat alias sekali saja:
 
@@ -78,18 +102,18 @@ echo "alias sail='./vendor/bin/sail'" >> ~/.bashrc
 source ~/.bashrc
 ```
 
-Setelah itu cukup mengetik `sail up -d`, `sail artisan migrate`, dan seterusnya (hanya di dalam folder proyek).
+Setelah itu cukup mengetik `sail up -d`, `sail artisan migrate`, dan seterusnya (hanya di dalam folder proyek). Perhatikan `-d` harus huruf kecil.
 
-**Aturan emas:** semua perintah `artisan`, `composer`, dan `npm` harus diawali `sail`. Tanpa `sail`, perintah berjalan di luar Docker dan akan gagal (misalnya error `getaddrinfo for mysql failed`, atau `vite is not recognized`).
+**Aturan emas:** semua perintah `artisan`, `composer`, dan `npm` harus diawali `sail`. Tanpa `sail`, perintah berjalan di luar Docker dan gagal (misalnya `could not translate host name`, atau `vite is not recognized`).
 
-**Jika port bentrok** (Laragon atau MySQL lain di Windows memakai port 80/3306), tambahkan di `.env`:
+**Jika port bentrok** (Laragon, XAMPP, atau Postgres lokal di Windows sudah memakai port 80 atau 5432), tambahkan di `.env`:
 
 ```text
 APP_PORT=8080
-FORWARD_DB_PORT=3307
+FORWARD_DB_PORT=5433
 ```
 
-lalu `sail down`, `sail up -d`, dan buka `http://localhost:8080`.
+lalu `sail down`, `sail up -d`, dan buka `http://localhost:8080`. Nilai `DB_PORT=5432` di `.env` tetap, karena itu port di dalam Docker.
 
 ## 3. Alur Kerja Git (semua anggota)
 
@@ -115,6 +139,8 @@ git push -u origin feat/fe-halaman-profil
 Setelah itu buka Pull Request di GitHub.
 
 **Jangan pernah di-commit:** `.env` (berisi password dan APP_KEY), `vendor/`, `node_modules/`, `public/build/`, `public/hot`. File-file ini sudah ada di `.gitignore` bawaan Laravel; jangan dipaksa masuk.
+
+**Jangan commit perubahan lokal pada `compose.yaml`** (misalnya mengganti versi image database untuk mengakali masalah di laptop sendiri); batalkan dengan `git checkout compose.yaml`. `.env.example` boleh diubah, tetapi harus tetap berisi nilai yang benar untuk Sail + PostgreSQL, karena itulah yang disalin anggota baru.
 
 **Setiap kali selesai `git pull`**, jalankan:
 
@@ -334,6 +360,7 @@ Setelah itu frontend membuat view `posts/edit.blade.php` dengan form `@method('P
 - **Mass assignment:** kolom yang boleh diisi massal harus ada di `$fillable` model, jika tidak muncul error `MassAssignmentException`.
 - **Hindari query berulang (N+1):** muat relasi di awal, contoh `Post::with('user', 'community')->latest()->paginate(15)`.
 - **Gunakan `paginate()`**, jangan `get()` untuk daftar yang bisa panjang.
+- **Pencarian teks:** PostgreSQL membedakan huruf besar/kecil. Gunakan `ILIKE`, misalnya `where('title', 'ilike', "%$q%")`, bukan `LIKE`.
 - **Jangan menulis SQL mentah** dengan menempelkan input pengguna. Gunakan Eloquent atau query builder dengan binding.
 - **Nama route** memakai pola `sumber.aksi` (`posts.show`) supaya mudah dipakai frontend lewat `route()`.
 - Password otomatis di-hash oleh model `User`. Jangan menyimpan password polos.
@@ -381,16 +408,16 @@ DBeaver dipakai untuk **melihat data**, menguji query, dan mengisi data contoh.
 
 ### 6.2 Menyambungkan DBeaver
 
-Pastikan Sail berjalan (`sail ps`). Buat koneksi **MySQL** baru:
+Pastikan Sail berjalan dan `pgsql` berstatus `healthy` (`sail ps`). Buat koneksi **PostgreSQL** baru:
 
 | Kolom | Isi |
 |---|---|
 | Host | `127.0.0.1` |
-| Port | `3306` (atau `3307` jika memakai `FORWARD_DB_PORT=3307`) |
+| Port | `5432` (atau `5433` jika memakai `FORWARD_DB_PORT=5433`) |
 | Database | `twinklelittlestar` |
 | User / Password | `sail` / `password` |
 
-Jika muncul error *Public Key Retrieval is not allowed*, buka tab **Driver properties** dan set `allowPublicKeyRetrieval` ke `true`.
+DBeaver mungkin meminta mengunduh driver PostgreSQL; pilih **Download**. Tabel ada di **Databases → twinklelittlestar → Schemas → public → Tables** (tekan F5 untuk menyegarkan). Jika koneksi ditolak, cek `sail ps`, lalu pastikan port tidak dipakai Postgres lain di Windows.
 
 ### 6.3 Skema saat ini
 
@@ -441,7 +468,7 @@ sail artisan make:migration add_is_pinned_to_posts_table --table=posts
 public function up(): void
 {
     Schema::table('posts', function (Blueprint $table) {
-        $table->boolean('is_pinned')->default(false)->after('score');
+        $table->boolean('is_pinned')->default(false);
     });
 }
 
@@ -453,7 +480,7 @@ public function down(): void
 }
 ```
 
-Selalu isi `down()` agar perubahan bisa dibatalkan.
+Selalu isi `down()` agar perubahan bisa dibatalkan. Catatan: `->after('kolom')` hanya berlaku di MySQL dan diabaikan di PostgreSQL, jadi jangan diandalkan untuk mengatur urutan kolom.
 
 ### 6.6 Tipe kolom dan constraint yang sering dipakai
 
@@ -536,14 +563,24 @@ WHERE community_id = 1 AND user_id = 2;
 
 ### 6.10 Backup dan performa
 
-Backup cepat database lokal:
+Backup cepat database lokal, dan cara memulihkannya:
 
 ```bash
-sail exec mysql mysqldump -usail -ppassword twinklelittlestar > backup.sql
+sail exec pgsql pg_dump -U sail twinklelittlestar > backup.sql
+sail exec -T pgsql psql -U sail twinklelittlestar < backup.sql
 ```
 
-Untuk kolom yang sering dipakai mencari atau mengurutkan (misalnya `score`, `created_at` pada post), pertimbangkan `->index()` lewat migration baru. Foreign key sudah otomatis diberi index oleh Laravel.
+Perintah kedua memasukkan isi `backup.sql` ke database; jalankan pada database kosong (`sail artisan migrate:fresh` dulu bila perlu).
 
+Untuk kolom yang sering dipakai mencari atau mengurutkan (misalnya `score`, `created_at`, atau `community_id` pada post), pertimbangkan `->index()` lewat migration baru. PostgreSQL tidak otomatis membuat index pada kolom foreign key, jadi kolom yang sering dipakai di `WHERE` atau `JOIN` perlu index sendiri.
+
+### 6.11 Perbedaan MySQL dan PostgreSQL yang perlu diketahui
+
+- Teks **membedakan huruf besar/kecil**: `unique('name')` menganggap `Gaming` dan `gaming` berbeda (di proyek ini slug diperiksa lebih dulu, jadi aman), dan pencarian harus memakai `ILIKE`, bukan `LIKE`.
+- `->after('kolom')` pada migration tidak berpengaruh.
+- Nama tabel dan kolom huruf kecil tidak perlu tanda kutip di SQL.
+- Konsol SQL dari terminal: `sail exec pgsql psql -U sail twinklelittlestar`. Perintah berguna: `\dt` (daftar tabel), `\d posts` (struktur tabel), `\q` (keluar).
+- Tutorial yang memakai MySQL (port 3306, `mysqldump`, `Public Key Retrieval`) tidak berlaku di proyek ini.
 ## 7. Kerja Sama Antar Peran
 
 **Kepemilikan file** (supaya tidak saling menimpa):
@@ -567,38 +604,78 @@ Backend dan frontend bisa bekerja paralel jika sudah sepakat soal “kontrak” 
 
 ## 8. Pemecahan Masalah
 
+Selalu baca **pesan error paling atas** dan cocokkan dengan tabel di bawah. Untuk error 500 tanpa detail, lihat log dengan `sail artisan pail`.
+
+### 8.1 Setup dan Docker
+
 | Gejala | Penyebab dan solusi |
 |---|---|
-| Halaman tanpa style, request ke `localhost:5173` gagal | File `public/hot` tertinggal. `rm -f public/hot`, lalu `sail npm run build` |
-| Class Tailwind baru tidak berpengaruh | Jalankan `sail npm run build` (atau pastikan `dev` berjalan). Cek nama class tidak disusun dinamis |
-| `getaddrinfo for mysql failed` | Perintah dijalankan tanpa `sail`. Gunakan `sail artisan ...` |
-| `vite is not recognized` | `npm` dijalankan tanpa `sail`, atau belum `sail npm install` |
-| `Base table or view not found` | Migration belum dijalankan: `sail artisan migrate` |
-| Error `ports are not available` (3306/80) | Port dipakai program lain (Laragon). Atur `FORWARD_DB_PORT` dan `APP_PORT` di `.env`, atau matikan Laragon |
-| Error 419 Page Expired | Form tidak punya `@csrf` |
+| `Composer could not find a composer.json file in /app` | Perintah dijalankan di folder yang salah (misalnya `/mnt/c/Users/...`). Masuk ke `~/projects/twinklelittlestar` dan cek `ls` |
+| `./vendor/bin/sail: No such file or directory` | Folder `vendor/` belum ada: salah folder, atau `composer install` belum berhasil. Ulangi langkah `docker run ... composer install` di folder proyek |
+| `include(Z:\app/...): Failed to open stream` | `vendor/` atau cache dibuat dari Windows. Jalankan `rm -f bootstrap/cache/*.php` dan `rm -rf vendor`, lalu `composer install` lewat Docker. Jangan jalankan composer/php dari Windows |
+| `unknown shorthand flag: 'D'` | Gunakan `-d` huruf kecil: `sail up -d` |
+| `docker: command not found` di Ubuntu | Docker Desktop belum jalan, atau WSL integration untuk Ubuntu belum aktif |
+| `ports are not available` / port sudah dipakai | Program lain memakai port 80 atau 5432. Atur `APP_PORT` dan `FORWARD_DB_PORT=5433` di `.env`, atau matikan Laragon/Postgres lokal |
+| `exec format error` pada container | Image rusak. `sail down -v`, `docker rmi -f <image>`, `docker pull <image>`, cek `uname -m`. Jika tetap gagal: di PowerShell `wsl --update` dan `wsl --shutdown`, lalu restart Docker Desktop. Sementara bisa pakai SQLite (8.4) |
+| Status `health: starting` | Database masih menyiapkan diri. Tunggu sampai `healthy` di `sail ps` sebelum `migrate` |
+| Build, `composer install`, atau halaman sangat lambat | Proyek disimpan di drive Windows (`/mnt/c/...`). Pindahkan ke `~/projects` (filesystem Linux) |
+
+### 8.2 Database
+
+| Gejala | Penyebab dan solusi |
+|---|---|
+| Halaman 500 polos (`Server Error`) tanpa detail | `.env` belum ada, `APP_KEY` kosong, atau `migrate` belum dijalankan. Set `APP_DEBUG=true`, jalankan `sail artisan config:clear`, lalu lihat `sail artisan pail` |
+| `could not translate host name "..."` atau `getaddrinfo ... failed` | `DB_HOST` salah ketik (harus `pgsql`), container database tidak berjalan (`sail ps`), atau perintah dijalankan tanpa `sail`. Cek dengan `grep -n "^DB_" .env` |
+| `connection to server at "host.docker.internal"` | `.env` masih berisi nilai lama (Postgres di Windows). Samakan dengan `.env.example` |
+| `password authentication failed for user` | Kredensial di `.env` berbeda dari saat container dibuat. `sail down -v`, lalu `sail up -d` |
+| `database "..." does not exist` | Nama database di `.env` diubah setelah container dibuat. `sail down -v`, lalu `sail up -d` |
+| `relation "sessions" does not exist` (atau tabel lain) | `migrate` belum dijalankan: `sail artisan migrate` |
+| Perubahan `.env` tidak berlaku | `sail artisan config:clear`. Jika yang diubah kredensial database, tambah `sail down -v` dan `sail up -d` |
 | `MassAssignmentException` | Kolom belum masuk `$fillable` di model |
+
+### 8.3 Frontend dan Laravel
+
+| Gejala | Penyebab dan solusi |
+|---|---|
+| `Vite manifest not found at .../public/build/manifest.json` | Aset belum dibuat: `sail npm install` lalu `sail npm run build` |
+| Halaman tanpa style, request ke `localhost:5173` gagal | File `public/hot` tertinggal. `rm -f public/hot`, lalu `sail npm run build` dan refresh keras (Ctrl+Shift+R) |
+| Class Tailwind baru tidak berpengaruh | Jalankan `sail npm run build` (atau pastikan `dev` berjalan). Cek nama class tidak disusun dinamis |
+| `vite is not recognized` | `npm` dijalankan tanpa `sail`, atau belum `sail npm install` |
+| Error 419 Page Expired | Form tidak punya `@csrf` |
 | `Class ... not found` | Kurang baris `use` di bagian atas file PHP |
 | Halaman kosong/blank | Method controller atau file view kosong; cek `sail artisan pail` |
-| Perubahan `.env` tidak berlaku | `sail artisan config:clear` |
 | Error aneh setelah `git pull` | `sail composer install`, `sail npm install`, `sail artisan migrate`, lalu `sail artisan optimize:clear` |
-| `Access denied` untuk MySQL | Cek `.env`; jika MySQL pernah berjalan dengan password lain: `sail down -v` lalu `sail up -d` (data lokal hilang) |
-| Docker tidak ditemukan di Ubuntu | Docker Desktop belum jalan, atau WSL integration untuk Ubuntu belum aktif |
+
+### 8.4 Darurat: SQLite sementara
+
+Jika container database tidak mau berjalan dan Anda harus tetap bekerja, ubah **hanya `.env` lokal** (jangan di-commit): set `DB_CONNECTION=sqlite`, beri `#` di depan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, lalu:
+
+```bash
+touch database/database.sqlite
+sail artisan config:clear
+sail artisan migrate
+```
+
+Setelah masalah Docker teratasi, kembalikan `.env` ke nilai PostgreSQL. Perilaku SQLite sedikit berbeda dari PostgreSQL (misalnya soal huruf besar/kecil), jadi uji ulang fitur pencarian setelah kembali.
 
 ## 9. Daftar Perintah Cepat
 
 | Tugas | Perintah |
 |---|---|
 | Menyalakan / mematikan | `sail up -d` / `sail down` |
-| Melihat status container | `sail ps` |
+| Mematikan **dan menghapus data database** (hanya lokal) | `sail down -v` |
+| Status container (termasuk yang mati) | `sail ps` / `sail ps -a` |
+| Log database / log aplikasi | `sail logs pgsql` / `sail artisan pail` |
+| Konsol SQL | `sail exec pgsql psql -U sail twinklelittlestar` |
 | Mode edit tampilan | `sail npm run dev` |
 | Membuat file CSS/JS final | `sail npm run build` |
 | Migration | `sail artisan migrate` |
 | Lihat semua route | `sail artisan route:list` |
-| Lihat log | `sail artisan pail` |
 | Membersihkan cache | `sail artisan optimize:clear` |
-| Konsol interaktif | `sail artisan tinker` |
+| Konsol interaktif PHP | `sail artisan tinker` |
 | Menjalankan test | `sail artisan test` |
 | Pasang paket PHP / JS | `sail composer require x` / `sail npm install x` |
+| Backup database | `sail exec pgsql pg_dump -U sail twinklelittlestar > backup.sql` |
 
 ## 10. Aturan Tim dan Checklist PR
 
@@ -607,5 +684,7 @@ Backend dan frontend bisa bekerja paralel jika sudah sepakat soal “kontrak” 
 - Jalankan `sail artisan migrate` dan `sail npm run build` sebelum membuka PR; pastikan tidak ada error.
 - Uji sendiri di browser: daftar, login, buat komunitas, buat post, komentar, lalu logout.
 - Jangan commit `.env`, password, atau data pribadi.
+- Jangan commit perubahan lokal pada `compose.yaml`; jika `.env.example` diubah, beri tahu tim agar semua menyalin ulang.
+- Jangan menjalankan `php`, `composer`, atau `npm` dari Windows pada folder proyek; selalu lewat `sail`.
 - Minimal satu anggota lain mereview dan mencoba sebelum merge.
 - Kendala lebih dari 30 menit? Tanyakan ke tim dengan menyertakan pesan error lengkap dan perintah yang dijalankan.

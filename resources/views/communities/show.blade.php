@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">c/{{ $community->name }}</h2>
+                <h2 class="font-semibold text-xl text-gray-800 leading-tight">t/{{ $community->name }}</h2>
                 <p class="text-sm text-gray-500">{{ $community->description }}</p>
             </div>
 

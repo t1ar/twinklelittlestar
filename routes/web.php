@@ -33,12 +33,12 @@ Route::middleware('auth')->group(function () {
     // Communities
     Route::get('/communities/create', [CommunityController::class, 'create'])->name('communities.create');
     Route::post('/communities', [CommunityController::class, 'store'])->name('communities.store');
-    Route::post('/c/{community}/join', [CommunityController::class, 'join'])->name('communities.join');
-    Route::delete('/c/{community}/leave', [CommunityController::class, 'leave'])->name('communities.leave');
+    Route::post('/t/{community}/join', [CommunityController::class, 'join'])->name('communities.join');
+    Route::delete('/t/{community}/leave', [CommunityController::class, 'leave'])->name('communities.leave');
 
     // Posts
-    Route::get('/c/{community}/submit', [PostController::class, 'create'])->name('posts.create');
-    Route::post('/c/{community}/posts', [PostController::class, 'store'])->name('posts.store');
+    Route::get('/t/{community}/submit', [PostController::class, 'create'])->name('posts.create');
+    Route::post('/t/{community}/posts', [PostController::class, 'store'])->name('posts.store');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
 
     // Comments
@@ -47,7 +47,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // Public pages (keep these after the routes above)
-Route::get('/c/{community}', [CommunityController::class, 'show'])->name('communities.show');
+Route::get('/t/{community}', [CommunityController::class, 'show'])->name('communities.show');
 Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
 
 require __DIR__.'/auth.php';
