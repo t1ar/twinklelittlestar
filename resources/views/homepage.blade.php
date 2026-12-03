@@ -3,7 +3,7 @@
     $rawUsername = $user->username ?? ($user->name ?? 'user');
     $cleanUsername = ltrim((string) $rawUsername, '@');
     $displayName = $user->name ?? $cleanUsername;
-?>php
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
