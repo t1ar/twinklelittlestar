@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // data user
+    // data user (khusus yg sudah login)
     const bodyEl = document.body;
     const rawUsername = (bodyEl?.dataset.authUsername || '').replace(/^@/, '').trim();
     const rawDisplayName = (bodyEl?.dataset.authName || '').trim();
@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
         userHandleEl.textContent = `@${currentUser.username}`;
     }
 
-    //slidebar, dropdown notif & profil
+    // slidebar, dropdown notif & profil
     const mobileSidebarToggle = document.getElementById('mobileSidebarToggle');
     const closeMobileSidebarBtn = document.getElementById('closeMobileSidebarBtn');
     const mobileSidebarBackdrop = document.getElementById('mobileSidebarBackdrop');
@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    //community & feed komunitas
+    // community & feed komunitas
     function syncCommunityFeedState() {
         document.querySelectorAll('.community-filter-btn').forEach((b) => {
             const active = selectedCommunity && b.getAttribute('data-community')?.toLowerCase() === selectedCommunity.toLowerCase();
@@ -295,15 +295,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // like, dislike, bookmark, dan reply
+    // like, dislike, bookmark, menu titik tiga, hapus postingan, dan reply
     function bindPostEvents(card) {
         const likeBtn = card.querySelector('.like-btn');
         const likeCountEl = card.querySelector('.like-count');
         const dislikeBtn = card.querySelector('.dislike-btn');
         const dislikeCountEl = card.querySelector('.dislike-count');
         const communityBadgeBtn = card.querySelector('.post-community-badge');
+        const moreBtn = card.querySelector('.post-more-btn');
+        const moreMenu = card.querySelector('.post-more-menu');
+        const menuBookmarkBtn = card.querySelector('.menu-bookmark-btn');
+        const menuBookmarkText = card.querySelector('.menu-bookmark-text');
+        const menuDeleteBtn = card.querySelector('.menu-delete-btn');
         const bookmarkBtn = card.querySelector('.bookmark-btn');
-        const bookmarkLabel = card.querySelector('.bookmark-label');
+        const bookmarkIcon = card.querySelector('.bookmark-icon');
         const replyToggleBtn = card.querySelector('.reply-toggle-btn');
         const replyCountEl = card.querySelector('.reply-count');
         const replyBox = card.querySelector('.reply-box');
@@ -335,6 +340,22 @@ document.addEventListener('DOMContentLoaded', () => {
             dislikeBtn?.classList.toggle('font-semibold', active);
         }
 
+        function syncBookmarkVisual(isBookmarked) {
+            card.setAttribute('data-bookmarked', String(isBookmarked));
+            bookmarkBtn?.classList.toggle('text-[#F0D79A]', isBookmarked);
+            bookmarkIcon?.setAttribute('fill', isBookmarked ? 'currentColor' : 'none');
+            if (menuBookmarkText) {
+                menuBookmarkText.textContent = isBookmarked ? 'Hapus bookmark' : 'Bookmark';
+            }
+        }
+
+        function toggleBookmark() {
+            const nextBookmarked = card.getAttribute('data-bookmarked') !== 'true';
+            syncBookmarkVisual(nextBookmarked);
+            updateBookmarkBadge();
+            applyFeedFilter();
+        }
+
         likeBtn?.addEventListener('click', () => {
             const nextLiked = card.getAttribute('data-liked') !== 'true';
             if (nextLiked && card.getAttribute('data-disliked') === 'true') {
@@ -358,20 +379,33 @@ document.addEventListener('DOMContentLoaded', () => {
             if (commName) selectCommunityFeed(commName);
         });
 
-        bookmarkBtn?.addEventListener('click', () => {
-            const isBookmarked = card.getAttribute('data-bookmarked') === 'true';
-            const nextBookmarked = !isBookmarked;
+        moreBtn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.querySelectorAll('.post-more-menu').forEach((m) => {
+                if (m !== moreMenu) m.classList.add('hidden');
+            });
+            moreMenu?.classList.toggle('hidden');
+        });
 
-            card.setAttribute('data-bookmarked', String(nextBookmarked));
-            if (bookmarkLabel) {
-                bookmarkLabel.textContent = nextBookmarked ? 'Bookmarked' : 'Bookmark';
-            }
-            bookmarkBtn.classList.toggle('text-[#F0D79A]', nextBookmarked);
-            bookmarkBtn.classList.toggle('font-semibold', nextBookmarked);
+        document.addEventListener('click', () => {
+            moreMenu?.classList.add('hidden');
+        });
 
+        menuBookmarkBtn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            moreMenu?.classList.add('hidden');
+            toggleBookmark();
+        });
+
+        menuDeleteBtn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            moreMenu?.classList.add('hidden');
+            card.remove();
             updateBookmarkBadge();
             applyFeedFilter();
         });
+
+        bookmarkBtn?.addEventListener('click', toggleBookmark);
 
         replyToggleBtn?.addEventListener('click', () => {
             replyBox?.classList.toggle('hidden');
@@ -538,7 +572,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // pencarian teks 
+    // pencarian
     function handleSearchChange(val) {
         searchQuery = (val || '').trim().toLowerCase();
         if (searchFeedInputDesktop && searchFeedInputDesktop.value !== val) {
@@ -570,20 +604,42 @@ document.addEventListener('DOMContentLoaded', () => {
         article.className = 'post-card theme-card bg-[#142852]/55 backdrop-blur-sm border border-[#C7D2E0]/20 rounded-xl p-5 space-y-3';
 
         article.innerHTML = `
-            <div class="flex flex-wrap items-start justify-between gap-2">
-                <div class="min-w-0">
-                    <p class="theme-field-value text-sm font-semibold text-[#F8F6EE] truncate">
-                        <span class="post-display-name"></span>
-                        <span class="theme-text-secondary font-normal text-xs text-[#C7D2E0] post-username"></span>
-                    </p>
-                    <p class="theme-text-secondary text-[11px] text-[#C7D2E0]/75">Just now</p>
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <div class="min-w-0">
+                        <p class="theme-field-value text-sm font-semibold text-[#F8F6EE] truncate">
+                            <span class="post-display-name"></span>
+                            <span class="theme-text-secondary font-normal text-xs text-[#C7D2E0] post-username"></span>
+                        </p>
+                        <p class="theme-text-secondary text-[11px] text-[#C7D2E0]/75">Just now</p>
+                    </div>
+                    <button type="button" class="post-community-badge community-pill-badge max-w-full text-[11px] font-medium px-3 py-1 rounded-full bg-[#0A1026]/65 border border-[#D4B06A]/45 text-[#F0D79A] hover:border-[#F0D79A] transition-colors cursor-pointer truncate"></button>
                 </div>
-                <button type="button" class="post-community-badge community-pill-badge max-w-full text-[11px] font-medium px-3 py-1 rounded-full bg-[#0A1026]/65 border border-[#D4B06A]/45 text-[#F0D79A] hover:border-[#F0D79A] transition-colors cursor-pointer truncate"></button>
+
+                <div class="relative shrink-0">
+                    <button type="button" aria-label="Opsi postingan"
+                        class="post-more-btn theme-btn-outline p-1.5 rounded-full text-[#C7D2E0] hover:text-[#F0D79A] border border-transparent hover:border-[#D4B06A]/35 transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="5" r="1.8"/>
+                            <circle cx="12" cy="12" r="1.8"/>
+                            <circle cx="12" cy="19" r="1.8"/>
+                        </svg>
+                    </button>
+
+                    <div class="post-more-menu hidden theme-card absolute right-0 mt-1.5 w-40 rounded-xl bg-[#142852]/95 backdrop-blur-md border border-[#D4B06A]/45 shadow-xl py-1 z-30 text-xs">
+                        <button type="button" class="menu-bookmark-btn w-full text-left px-3.5 py-2 text-[#F8F6EE] hover:bg-[#0A1026]/60 hover:text-[#F0D79A] transition-colors cursor-pointer">
+                            <span class="menu-bookmark-text">Bookmark</span>
+                        </button>
+                        <button type="button" class="menu-delete-btn w-full text-left px-3.5 py-2 text-red-300 hover:bg-[#0A1026]/60 hover:text-red-200 transition-colors cursor-pointer">
+                            Hapus postingan
+                        </button>
+                    </div>
+                </div>
             </div>
             <p class="post-body theme-text-secondary text-sm text-[#C7D2E0] leading-relaxed"></p>
             <img class="post-photo hidden w-full max-h-96 object-cover rounded-lg border border-[#C7D2E0]/20" alt="Foto Postingan">
             <div class="w-full h-[1px] bg-[#C7D2E0]/15"></div>
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-4">
                     <button type="button" class="like-btn theme-text-secondary inline-flex items-center gap-1.5 text-[#C7D2E0] hover:text-[#F0D79A] transition-colors cursor-pointer">
                         <span>&hearts;</span>
@@ -602,11 +658,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span class="reply-count text-[11px] opacity-80">(0)</span>
                     </button>
                 </div>
-                <button type="button" class="bookmark-btn theme-text-secondary inline-flex items-center gap-1.5 text-[#C7D2E0] hover:text-[#F0D79A] transition-colors cursor-pointer">
-                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+
+                <button type="button" aria-label="Bookmark"
+                    class="bookmark-btn theme-text-secondary p-1.5 rounded-full text-[#C7D2E0] hover:text-[#F0D79A] transition-colors cursor-pointer">
+                    <svg class="bookmark-icon w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
                     </svg>
-                    <span class="bookmark-label">Bookmark</span>
                 </button>
             </div>
             <div class="reply-box hidden pt-2 space-y-2 border-t border-[#C7D2E0]/15">
