@@ -22,7 +22,7 @@
 </head>
 <body data-auth-name="{{ $displayName }}" data-auth-username="{{ $cleanUsername }}" class="bg-[#060914] text-[#C7D2E0]">
     <x-twinkle-shell active="home">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+        <div class="w-full max-w-[600px] mx-auto px-3 sm:px-0 py-6 space-y-4">
             <!-- Bar Aksi Cepat Feed & Filter (Tanpa Outline, Pakai Shadow) -->
             <div class="panel-elevated rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2">

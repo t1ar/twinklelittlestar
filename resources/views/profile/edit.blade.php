@@ -29,8 +29,8 @@
     <x-twinkle-shell active="profile">
         <!-- HEADER PROFIL (Shadow bersih tanpa outline) -->
         <section class="w-full bg-[#0A0D19] shadow-[0_12px_34px_rgba(0,0,0,0.75)] px-4 sm:px-8 pt-8 pb-0">
-            <div class="max-w-3xl mx-auto">
-                <div class="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+            <div class="max-w-xl mx-auto">
+                <div class="flex sm:flex-row items-center gap-6">
                     <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-[#060914] shadow-[0_8px_24px_rgba(0,0,0,0.8)] shrink-0">
                         <img id="profilePageAvatar" src="{{ $avatarUrl }}" alt="{{ $displayName }}"
                             onerror="this.src='{{ asset('img/kapten.png') }}';"
@@ -59,12 +59,12 @@
                 </div>
 
                 <p id="profilePageBio" class="mt-5 text-xs sm:text-sm text-[#C7D2E0] leading-relaxed max-w-2xl">
-                    {{ $userBio ?: 'No bio yet.' }}
+                    {{ $userBio ?: 'Bio' }}
                 </p>
 
                 <div class="mt-5">
                     <button type="button" id="openEditProfileModalBtn"
-                        class="w-full py-2.5 rounded-lg bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] font-bold text-xs sm:text-sm btn-glow transition-all cursor-pointer">
+                        class="w-full max-w-[600px] py-2.5 rounded-lg bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] font-bold text-xs sm:text-sm btn-glow transition-all cursor-pointer">
                         Edit Profile
                     </button>
                 </div>
@@ -137,15 +137,15 @@
                         @endif
                     </article>
                 @empty
-                    <div class="panel-elevated rounded-xl min-h-[260px] flex items-center justify-center p-8">
-                        <p class="text-sm text-[#C7D2E0]/55">Nothing here yet...</p>
+                    <div class="panel-elevated rounded-xl min-h-[260px] flex items-center justify-center p-8 max-w-[600px] mx-auto px-3 sm:px-0 py-6 space-y-4">
+                        <p class="text-sm text-[#C7D2E0]/55">No post here yet...</p>
                     </div>
                 @endforelse
             </div>
 
             <div id="profileRepostsPanel" class="hidden">
-                <div class="panel-elevated rounded-xl min-h-[260px] flex items-center justify-center p-8">
-                    <p class="text-sm text-[#C7D2E0]/55">Nothing here yet...</p>
+                <div class="panel-elevated rounded-xl min-h-[260px] flex items-center justify-center p-8 max-w-[600px] mx-auto px-3 sm:px-0 py-6 space-y-4">
+                    <p class="text-sm text-[#C7D2E0]/55">No repost here yet...</p>
                 </div>
             </div>
         </section>
