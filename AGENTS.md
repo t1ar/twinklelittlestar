@@ -1,47 +1,60 @@
-<laravel-boost-guidelines>
-# Laravel Application
+# Twinkle Little Star: agent context
 
-This repository contains a Laravel application. Complete the following setup before working on the user's request.
+Reddit-style community app (final project). Communities, posts, nested comments, voting. The team is Indonesian; reply in the language the user writes in. The full team guide is in `PANDUAN-TIM.md` (Indonesian), read it for setup and troubleshooting details.
 
-## Prerequisites
+## Stack
 
-Verify that PHP and Composer are available:
+- PHP 8.3+ and **Laravel 13**, Blade views, Laravel Breeze (login/register/profile already installed)
+- **Tailwind CSS 3** + `@tailwindcss/forms`, **Alpine.js 3**, Vite. Do **not** add Bootstrap.
+- **PostgreSQL** in a Docker container (Laravel Sail service `pgsql`)
+- Development runs in **WSL2 Ubuntu + Docker (Laravel Sail)**. Config file is `compose.yaml`.
 
-```sh
-php -v
-composer -V
-```
+## Hard rules for running commands
 
-If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
+- Run every command in the **WSL Ubuntu** terminal, inside the project folder (`~/projects/twinklelittlestar`).
+- Prefix `artisan`, `composer`, and `npm` with Sail: `./vendor/bin/sail artisan ...`, `./vendor/bin/sail composer ...`, `./vendor/bin/sail npm ...`.
+- **Never** run `php`, `composer`, or `npm` from Windows (PowerShell, CMD, Laragon) on this project. It writes `Z:\...` paths into `vendor/` and breaks the app.
+- Never edit or commit `.env`. `.env.example` is the template and must stay valid for Sail + PostgreSQL.
+- Do not commit local changes to `compose.yaml`.
+- Database: host `pgsql`, port 5432 inside Docker, database `twinklelittlestar`, user `sail`, password `password`. From the host (DBeaver) use `127.0.0.1` and port 5432 (or `FORWARD_DB_PORT`).
+- `sail down -v` deletes the local database. Ask before running it.
 
-macOS:
+## Frontend
 
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
-```
+- `npm run dev` for live editing, `npm run build` for final assets. A leftover `public/hot` file makes pages unstyled; delete it.
+- Write full Tailwind class names. Never build class names dynamically (`text-{{ $color }}-500`).
+- Use `{{ }}` for output. Never `{!! !!}` for user data. Every POST form needs `@csrf`; use `@method('DELETE')` or `@method('PUT')` when needed.
+- Reuse Breeze components (`x-app-layout`, `x-primary-button`, `x-text-input`, `x-input-label`, `x-input-error`, `x-modal`, `x-dropdown`).
 
-Windows PowerShell:
+## Backend
 
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
-```
+- Flow: route (`routes/web.php`) -> controller -> Eloquent model -> Blade view.
+- Validate with `$request->validate([...])`. Authorize with the existing pattern: `abort_unless($user->id === $model->user_id || $isMod, 403)`.
+- Route names follow `resource.action` (`posts.show`). Communities use the **slug** in URLs, posts use the id.
+- Keep `$fillable` in sync with migrations. Eager load relations (`with(...)`) and use `paginate()`.
+- PostgreSQL is case-sensitive: use `ILIKE`, not `LIKE`, for search.
 
-Linux:
+## Database
 
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
-```
+- Change the schema **only through migrations**. Never edit a migration that was already merged; add a new one.
+- `->after('column')` has no effect on PostgreSQL.
+- Tables: `users`, `communities` (name, slug, description, creator_id), `community_user` (role: member or mod), `posts` (user_id, community_id, title, body, url, score), `comments` (user_id, post_id, parent_id for nesting, body, score), `votes` (polymorphic: votable_id, votable_type, value +1/-1, unique per user and item).
 
-After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
+## Models and relations
 
-## Agent Setup
+`User` hasMany posts/comments, belongsToMany communities. `Community` belongsTo creator, belongsToMany members (pivot `role`), hasMany posts. `Post` belongsTo user/community, hasMany comments, morphMany votes. `Comment` belongsTo user/post/parent, hasMany replies, morphMany votes. `Vote` morphTo votable.
 
-Install Laravel Boost from the application root before making application changes:
+## Status
 
-```sh
-composer require laravel/boost --dev
-php artisan boost:install
-```
+Done: auth (Breeze), communities (create, list, show, join, leave), posts (create, show, delete), nested comments (create, reply, delete), moderators can delete via controller checks.
 
-Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
-</laravel-boost-guidelines>
+Next:
+1. **Voting** on posts and comments (`votes` table exists): one vote per user per item, clicking again cancels, the opposite arrow switches the value; keep `score` in sync.
+2. **Sorting** on community and home feeds: New (`latest()`), Top (by `score`), Hot (`score / (hours_since_post + 2)^1.5`).
+3. Moderation polish: show Delete to moderators in the views, stop a community creator from leaving.
+4. Seeders with demo data.
+5. Production deployment: separate Dockerfile (multi-stage, build the frontend in the image, no Node on the server), 2 vCPU / 2 GB RAM VPS, `APP_DEBUG=false`, `php artisan migrate --force`. Sail is for development only.
+
+## Definition of done for a change
+
+`sail artisan route:list` shows the routes, `sail npm run build` passes, `sail artisan test` passes, and the flow was tried as a guest, a normal user, and a moderator.
