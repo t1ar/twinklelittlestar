@@ -1,0 +1,69 @@
+# Production stack for a 2 vCPU / 2 GB RAM VPS.
+# Only Caddy publishes ports (80/443). The database is never exposed.
+# Run with:  docker compose -f compose.prod.yaml up -d --build
+
+name: twinkle
+
+services:
+  app:
+    build: .
+    image: twinkle-app:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # runs migrate --force, storage:link and optimize on every start
+      AUTORUN_ENABLED: "true"
+      # keep php-fpm small: each worker can use about 40-60 MB
+      PHP_FPM_PM_MAX_CHILDREN: "6"
+    depends_on:
+      pgsql:
+        condition: service_healthy
+    volumes:
+      # uploaded images live in storage/app/public, so they must survive rebuilds
+      - app-storage:/var/www/html/storage/app
+    mem_limit: 900m
+    networks: [internal]
+
+  pgsql:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgsql-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 600m
+    networks: [internal]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+    mem_limit: 128m
+    networks: [internal]
+
+volumes:
+  pgsql-data:
+  app-storage:
+  caddy-data:
+  caddy-config:
+
+networks:
+  internal:
