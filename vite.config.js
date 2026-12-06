@@ -14,6 +14,8 @@ export default defineConfig({
                 'resources/js/forgot-password.js',
                 'resources/js/reset-password.js',
                 'resources/js/settings.js',
+                'resources/js/shell.js',
+                'resources/js/profile.js',
             ],
             refresh: true,
         }),
