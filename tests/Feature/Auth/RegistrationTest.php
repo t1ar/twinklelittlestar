@@ -33,6 +33,6 @@ class RegistrationTest extends TestCase
             'username' => 'test-user',
             'email' => 'test@example.com',
         ]);
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('home', absolute: false));
     }
 }

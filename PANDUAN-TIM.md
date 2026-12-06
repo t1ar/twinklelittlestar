@@ -87,6 +87,7 @@ Status `pgsql` harus `healthy`. Selama masih `health: starting`, tunggu 30–60 
 ```bash
 ./vendor/bin/sail artisan key:generate
 ./vendor/bin/sail artisan migrate
+./vendor/bin/sail artisan storage:link
 ./vendor/bin/sail npm install
 ./vendor/bin/sail npm run build
 ```
@@ -390,6 +391,23 @@ sail artisan test                              # jalankan test
 2. **Sorting:** New (`latest()`), Top (urut `score`), Hot (rumus sederhana: `score / (jam sejak dibuat + 2) ^ 1,5`).
 3. **Moderasi:** tombol hapus untuk moderator, batas agar pembuat komunitas tidak bisa keluar dari komunitasnya sendiri.
 
+### 5.8 Batasan Upload Gambar (`config/images.php`) & Catatan Produksi
+
+Semua batas gambar diatur di `config/images.php`:
+
+- Maksimal **4 gambar** per post (`max_per_post`)
+- Maksimal **5 MB** per file (`max_upload_kb = 5120`)
+- Format yang diizinkan: **JPEG, PNG, WebP** (tanpa SVG/GIF)
+- Ditolak jika resolusi > **25 megapixel** sebelum decode
+- Disimpan sebagai WebP (kualitas 80, EXIF/GPS dihapus) di `storage/app/public/posts/YYYY/MM/`: ukuran penuh maksimal sisi terpanjang **1600 px**, thumbnail **480 px**
+- Pastikan `sail artisan storage:link` sudah dijalankan agar gambar di `/storage/posts/...` dapat diakses
+- Untuk membersihkan file yatim akibat cascade delete DB (hapus komunitas/user), jalankan `sail artisan images:cleanup` (mendukung `--dry-run`)
+
+**Catatan Produksi (Production Notes):**
+- Gunakan **persistent volume** untuk `storage/app/public` agar gambar tidak hilang saat container dibuat ulang, dan sertakan folder ini dalam backup rutin
+- Nginx: atur `client_max_body_size 25M;` dan header cache panjang untuk file gambar yang sudah di-hash: `Cache-Control: public, max-age=31536000, immutable`
+- PHP: atur `upload_max_filesize = 6M`, `post_max_size = 26M`, `memory_limit = 256M`
+
 ### 5.8 Checklist backend sebelum PR
 
 - Semua input divalidasi dan semua aksi punya otorisasi
@@ -670,6 +688,8 @@ Setelah masalah Docker teratasi, kembalikan `.env` ke nilai PostgreSQL. Perilaku
 | Mode edit tampilan | `sail npm run dev` |
 | Membuat file CSS/JS final | `sail npm run build` |
 | Migration | `sail artisan migrate` |
+| Link storage publik | `sail artisan storage:link` |
+| Bersihkan gambar yatim | `sail artisan images:cleanup` |
 | Lihat semua route | `sail artisan route:list` |
 | Membersihkan cache | `sail artisan optimize:clear` |
 | Konsol interaktif PHP | `sail artisan tinker` |

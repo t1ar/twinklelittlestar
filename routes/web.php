@@ -2,17 +2,15 @@
 
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [HomeController::class, 'index'])->name('home');
 
-Route::get('/homepage', function () {
-    return view('homepage');
-})->middleware(['auth', 'verified'])->name('homepage');
+Route::get('/homepage', fn () => redirect()->route('home'))->name('homepage');
+Route::get('/dashboard', fn () => redirect()->route('home'));
 
 // TnC (publik)
 Route::view('/tnc', 'auth.tnc')->name('tnc');
@@ -38,7 +36,9 @@ Route::middleware('auth')->group(function () {
 
     // Posts
     Route::get('/t/{community}/submit', [PostController::class, 'create'])->name('posts.create');
-    Route::post('/t/{community}/posts', [PostController::class, 'store'])->name('posts.store');
+    Route::post('/t/{community}/posts', [PostController::class, 'store'])
+        ->middleware('throttle:post-create')
+        ->name('posts.store');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
 
     // Comments

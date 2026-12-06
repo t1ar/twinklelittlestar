@@ -48,7 +48,7 @@ class CommunityController extends Controller
 
     public function show(Community $community)
     {
-        $posts = $community->posts()->with('user')->latest()->paginate(15);
+        $posts = $community->posts()->with(['user', 'images'])->latest()->paginate(15);
 
         $isMember = auth()->check()
             && $community->members()->where('user_id', auth()->id())->exists();

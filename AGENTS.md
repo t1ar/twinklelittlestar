@@ -38,15 +38,15 @@ Reddit-style community app (final project). Communities, posts, nested comments,
 
 - Change the schema **only through migrations**. Never edit a migration that was already merged; add a new one.
 - `->after('column')` has no effect on PostgreSQL.
-- Tables: `users`, `communities` (name, slug, description, creator_id), `community_user` (role: member or mod), `posts` (user_id, community_id, title, body, url, score), `comments` (user_id, post_id, parent_id for nesting, body, score), `votes` (polymorphic: votable_id, votable_type, value +1/-1, unique per user and item).
+- Tables: `users`, `communities` (name, slug, description, creator_id), `community_user` (role: member or mod), `posts` (user_id, community_id, title, body, url, score), `post_images` (post_id, path, thumb_path, width, height, size_bytes, position), `comments` (user_id, post_id, parent_id for nesting, body, score), `votes` (polymorphic: votable_id, votable_type, value +1/-1, unique per user and item).
 
 ## Models and relations
 
-`User` hasMany posts/comments, belongsToMany communities. `Community` belongsTo creator, belongsToMany members (pivot `role`), hasMany posts. `Post` belongsTo user/community, hasMany comments, morphMany votes. `Comment` belongsTo user/post/parent, hasMany replies, morphMany votes. `Vote` morphTo votable.
+`User` hasMany posts/comments, belongsToMany communities. `Community` belongsTo creator, belongsToMany members (pivot `role`), hasMany posts. `Post` belongsTo user/community, hasMany comments/images, morphMany votes. `PostImage` belongsTo post. `Comment` belongsTo user/post/parent, hasMany replies, morphMany votes. `Vote` morphTo votable.
 
 ## Status
 
-Done: auth (Breeze), communities (create, list, show, join, leave), posts (create, show, delete), nested comments (create, reply, delete), moderators can delete via controller checks.
+Done: auth (Breeze), communities (create, list, show, join, leave), posts (create, show, delete, image attachments with WebP conversion + thumbnails + `images:cleanup`), nested comments (create, reply, delete), moderators can delete via controller checks.
 
 Next:
 1. **Voting** on posts and comments (`votes` table exists): one vote per user per item, clicking again cancels, the opposite arrow switches the value; keep `score` in sync.
@@ -54,6 +54,12 @@ Next:
 3. Moderation polish: show Delete to moderators in the views, stop a community creator from leaving.
 4. Seeders with demo data.
 5. Production deployment: separate Dockerfile (multi-stage, build the frontend in the image, no Node on the server), 2 vCPU / 2 GB RAM VPS, `APP_DEBUG=false`, `php artisan migrate --force`. Sail is for development only.
+
+## Production notes (images)
+
+- Persistent volume for `storage/app/public` (images must survive container recreation) and include it in backups.
+- Nginx: `client_max_body_size 25M;` and `Cache-Control: public, max-age=31536000, immutable` for hashed `/storage/posts/` assets.
+- PHP: `upload_max_filesize = 6M`, `post_max_size = 26M`, `memory_limit = 256M`.
 
 ## Definition of done for a change
 

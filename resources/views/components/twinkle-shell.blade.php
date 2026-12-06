@@ -26,10 +26,10 @@
                 </svg>
             </button>
 
-            <!-- Logo tanpa href -->
-            <span class="logo-twinkle text-2xl sm:text-[28px] text-[#FFFFFF] text-glow select-none">
+            <!-- Logo -->
+            <a href="{{ route('home') }}" class="logo-twinkle text-2xl sm:text-[28px] text-[#FFFFFF] text-glow select-none">
                 Twinkle
-            </span>
+            </a>
         </div>
 
         <!-- Search Bar Tengah dengan Sparkle Jelas -->
@@ -47,76 +47,87 @@
             </div>
         </div>
 
-        <!-- Notifikasi & Profile Dropdown -->
+        <!-- Notifikasi & Profile Dropdown (atau Login/Register untuk tamu) -->
         <div class="flex items-center gap-3 shrink-0">
-            <!-- Notifications -->
-            <div class="relative">
-                <button type="button" id="notifBtn" aria-label="Notifications"
-                    class="relative p-2 rounded-full text-[#D4B06A] hover:text-[#F0D79A] nav-hover-gold transition-colors cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 01-6 0"/>
-                    </svg>
-                    <span id="notifDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F0D79A]"></span>
-                </button>
-
-                <div id="notifDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-64 rounded-xl p-3.5 z-50 text-xs">
-                    <div class="pb-2 mb-2 border-b border-[#D4B06A]/30">
-                        <p class="font-semibold text-[#FFFFFF]">Notifications</p>
-                    </div>
-                    <p id="notifListEmpty" class="text-[#C7D2E0]/55 py-2">Empty...</p>
-                    <div id="notifItems" class="space-y-2 max-h-60 overflow-y-auto"></div>
-                </div>
-            </div>
-
-            <!-- Profile Menu -->
-            <div class="relative">
-                <button type="button" id="profileMenuBtn" aria-label="Profile menu"
-                    class="w-9 h-9 rounded-full overflow-hidden bg-[#060914] shadow-[0_3px_10px_rgba(0,0,0,0.45)] flex items-center justify-center cursor-pointer">
-                    <img src="{{ $avatarUrl }}" alt="Profile"
-                        onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
-                        class="w-full h-full object-cover">
-                    <svg class="hidden w-4 h-4 text-[#D4B06A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                    </svg>
-                </button>
-
-                <div id="profileDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-52 rounded-xl py-1.5 z-50 text-xs overflow-hidden">
-                    <a href="{{ url('/profile') }}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-[#FFFFFF] nav-hover-gold">
-                        <img src="{{ $avatarUrl }}" alt="Avatar" class="w-6 h-6 rounded-full object-cover">
-                        <span class="font-medium">View Profile</span>
-                    </a>
-
-                    <button type="button" id="dropdownThemeToggle"
-                        class="w-full flex items-center justify-between px-3.5 py-2.5 text-[#FFFFFF] nav-hover-gold cursor-pointer">
-                        <span>Display Mode</span>
-                        <!-- Ikon Bulan (Dark Mode) -->
-                        <svg id="themeIconMoon" class="w-4 h-4 text-[#D4B06A]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
-                            <path fill="currentColor" stroke="none" d="M17.5 3L18.2 4.8L20 5.5L18.2 6.2L17.5 8L16.8 6.2L15 5.5L16.8 4.8Z"/>
+            @auth
+                <!-- Notifications -->
+                <div class="relative">
+                    <button type="button" id="notifBtn" aria-label="Notifications"
+                        class="relative p-2 rounded-full text-[#D4B06A] hover:text-[#F0D79A] nav-hover-gold transition-colors cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 01-6 0"/>
                         </svg>
-                        <!-- Ikon Matahari (Light Mode) -->
-                        <svg id="themeIconSun" class="hidden w-4 h-4 text-[#F0D79A]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                            <circle cx="12" cy="12" r="4"/>
-                            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+                        <span id="notifDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F0D79A]"></span>
+                    </button>
+
+                    <div id="notifDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-64 rounded-xl p-3.5 z-50 text-xs">
+                        <div class="pb-2 mb-2 border-b border-[#D4B06A]/30">
+                            <p class="font-semibold text-[#FFFFFF]">Notifications</p>
+                        </div>
+                        <p id="notifListEmpty" class="text-[#C7D2E0]/55 py-2">Empty...</p>
+                        <div id="notifItems" class="space-y-2 max-h-60 overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Profile Menu -->
+                <div class="relative">
+                    <button type="button" id="profileMenuBtn" aria-label="Profile menu"
+                        class="w-9 h-9 rounded-full overflow-hidden bg-[#060914] shadow-[0_3px_10px_rgba(0,0,0,0.45)] flex items-center justify-center cursor-pointer">
+                        <img src="{{ $avatarUrl }}" alt="Profile"
+                            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+                            class="w-full h-full object-cover">
+                        <svg class="hidden w-4 h-4 text-[#D4B06A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                         </svg>
                     </button>
 
-                    <a href="{{ url('/settings') }}" class="flex items-center justify-between px-3.5 py-2.5 text-[#FFFFFF] nav-hover-gold">
-                        <span>Settings</span>
-                        <svg class="w-4 h-4 text-[#D4B06A]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                            <circle cx="12" cy="12" r="3"/>
-                        </svg>
-                    </a>
+                    <div id="profileDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-52 rounded-xl py-1.5 z-50 text-xs overflow-hidden">
+                        <a href="{{ route('profile.edit') }}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-[#FFFFFF] nav-hover-gold">
+                            <img src="{{ $avatarUrl }}" alt="Avatar" class="w-6 h-6 rounded-full object-cover">
+                            <span class="font-medium">View Profile</span>
+                        </a>
 
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="w-full text-left px-3.5 py-2.5 text-red-400 hover:bg-red-500/15 transition-colors cursor-pointer font-medium">
-                            Log Out
+                        <button type="button" id="dropdownThemeToggle"
+                            class="w-full flex items-center justify-between px-3.5 py-2.5 text-[#FFFFFF] nav-hover-gold cursor-pointer">
+                            <span>Display Mode</span>
+                            <!-- Ikon Bulan (Dark Mode) -->
+                            <svg id="themeIconMoon" class="w-4 h-4 text-[#D4B06A]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                                <path fill="currentColor" stroke="none" d="M17.5 3L18.2 4.8L20 5.5L18.2 6.2L17.5 8L16.8 6.2L15 5.5L16.8 4.8Z"/>
+                            </svg>
+                            <!-- Ikon Matahari (Light Mode) -->
+                            <svg id="themeIconSun" class="hidden w-4 h-4 text-[#F0D79A]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="4"/>
+                                <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+                            </svg>
                         </button>
-                    </form>
+
+                        <a href="{{ route('settings') }}" class="flex items-center justify-between px-3.5 py-2.5 text-[#FFFFFF] nav-hover-gold">
+                            <span>Settings</span>
+                            <svg class="w-4 h-4 text-[#D4B06A]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </a>
+
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="w-full text-left px-3.5 py-2.5 text-red-400 hover:bg-red-500/15 transition-colors cursor-pointer font-medium">
+                                Log Out
+                            </button>
+                        </form>
+                    </div>
                 </div>
-            </div>
+            @else
+                <a href="{{ route('login') }}"
+                   class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-[#F0D79A] bg-[#060914] border border-[#D4B06A]/35 nav-hover-gold transition-colors">
+                    Log in
+                </a>
+                <a href="{{ route('register') }}"
+                   class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] btn-glow transition-all">
+                    Register
+                </a>
+            @endauth
         </div>
     </header>
 
@@ -129,66 +140,51 @@
 
         <div class="space-y-1.5">
             <div class="flex items-center justify-between lg:hidden px-2 pb-3 mb-2">
-                <span class="logo-twinkle text-xl text-[#FFFFFF]">Twinkle</span>
+                <a href="{{ route('home') }}" class="logo-twinkle text-xl text-[#FFFFFF]">Twinkle</a>
                 <button type="button" id="closeMobileSidebarBtn" class="w-7 h-7 flex items-center justify-center rounded-md text-[#C7D2E0] hover:text-[#F0D79A] text-xl leading-none cursor-pointer">&times;</button>
             </div>
 
             <!-- Home -->
-            <a href="{{ url('/homepage') }}"
-               class="nav-hover-gold flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm {{ $active === 'home' ? 'bg-[#F0D79A]/15 text-[#F0D79A] font-semibold' : 'text-[#C7D2E0]' }}">
-                <svg class="w-5 h-5 shrink-0 {{ $active === 'home' ? 'text-[#F0D79A]' : 'text-[#D4B06A]' }}" fill="{{ $active === 'home' ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <a href="{{ route('home') }}"
+               class="nav-hover-gold flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm {{ ($active === 'home' || request()->routeIs('home')) ? 'bg-[#F0D79A]/15 text-[#F0D79A] font-semibold' : 'text-[#C7D2E0]' }}">
+                <svg class="w-5 h-5 shrink-0 {{ ($active === 'home' || request()->routeIs('home')) ? 'text-[#F0D79A]' : 'text-[#D4B06A]' }}" fill="{{ ($active === 'home' || request()->routeIs('home')) ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/>
                 </svg>
                 <span class="whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">Home</span>
             </a>
 
-            <!-- Create (+ Community & + Post) -->
-            <div>
-                <button type="button" id="navCreateToggle"
-                    class="nav-hover-gold w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm text-[#C7D2E0] cursor-pointer">
-                    <svg class="w-5 h-5 shrink-0 text-[#D4B06A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    <span class="whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">Create</span>
-                </button>
-
-                <div id="navCreateSubmenu" class="create-submenu pl-8 pr-2 space-y-1">
-                    <a href="{{ url('/homepage#create-community') }}" id="navCreateCommunityLink"
-                       class="nav-hover-gold flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#C7D2E0] whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">
-                        <svg class="w-3.5 h-3.5 text-[#D4B06A] shrink-0" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>
-                        </svg>
-                        <span>Community</span>
-                    </a>
-                    <a href="{{ url('/homepage#create-post') }}" id="navCreatePostLink"
-                       class="nav-hover-gold flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#C7D2E0] whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">
-                        <svg class="w-3.5 h-3.5 text-[#D4B06A] shrink-0" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>
-                        </svg>
-                        <span>Post</span>
-                    </a>
-                </div>
-            </div>
-
-            <!-- Bookmarks dengan Star Jelas -->
-            <a href="{{ url('/homepage?filter=bookmarked') }}"
-               class="nav-hover-gold flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm {{ $active === 'bookmarks' ? 'bg-[#F0D79A]/15 text-[#F0D79A] font-semibold' : 'text-[#C7D2E0]' }}">
-                <svg class="w-5 h-5 shrink-0 {{ $active === 'bookmarks' ? 'text-[#F0D79A]' : 'text-[#D4B06A]' }}" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12a1 1 0 011 1v17l-7-4-7 4V4a1 1 0 011-1z"/>
-                    <path fill="currentColor" stroke="none" d="M12 6.5L13.1 9.2L16 9.5L13.8 11.4L14.5 14.2L12 12.7L9.5 14.2L10.2 11.4L8 9.5L10.9 9.2Z"/>
-                </svg>
-                <span class="whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">Bookmarks</span>
-            </a>
-
-            <!-- Communities dengan Sparkle Jelas -->
+            <!-- Communities dengan Sparkle Jelas (visible untuk semua) -->
             <a href="{{ route('communities.index') }}"
-               class="nav-hover-gold flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm {{ $active === 'communities' ? 'bg-[#F0D79A]/15 text-[#F0D79A] font-semibold' : 'text-[#C7D2E0]' }}">
-                <svg class="w-5 h-5 shrink-0 {{ $active === 'communities' ? 'text-[#F0D79A]' : 'text-[#D4B06A]' }}" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+               class="nav-hover-gold flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm {{ ($active === 'communities' || request()->routeIs('communities.*')) ? 'bg-[#F0D79A]/15 text-[#F0D79A] font-semibold' : 'text-[#C7D2E0]' }}">
+                <svg class="w-5 h-5 shrink-0 {{ ($active === 'communities' || request()->routeIs('communities.*')) ? 'text-[#F0D79A]' : 'text-[#D4B06A]' }}" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M7 9h6M7 13h4m-6 7l3.2-2.8H14a4 4 0 004-4v-3.5a4 4 0 00-4-4H7a4 4 0 00-4 4v3.5a4 4 0 002 3.46V20z"/>
                     <path fill="currentColor" stroke="none" d="M19.5 2L20.5 4.5L23 5.5L20.5 6.5L19.5 9L18.5 6.5L16 5.5L18.5 4.5Z"/>
                 </svg>
                 <span class="whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">Communities</span>
             </a>
+
+            @auth
+                <!-- Create (+ Community) -->
+                <div>
+                    <button type="button" id="navCreateToggle"
+                        class="nav-hover-gold w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm text-[#C7D2E0] cursor-pointer">
+                        <svg class="w-5 h-5 shrink-0 text-[#D4B06A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        <span class="whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">Create</span>
+                    </button>
+
+                    <div id="navCreateSubmenu" class="create-submenu pl-8 pr-2 space-y-1">
+                        <a href="{{ route('communities.create') }}"
+                           class="nav-hover-gold flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#C7D2E0] whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">
+                            <svg class="w-3.5 h-3.5 text-[#D4B06A] shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>
+                            </svg>
+                            <span>Community</span>
+                        </a>
+                    </div>
+                </div>
+            @endauth
         </div>
 
         <div class="px-3 pt-3">

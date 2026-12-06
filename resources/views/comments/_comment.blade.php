@@ -1,19 +1,22 @@
-<div class="mt-4 pl-4 border-l-2 border-gray-200">
-    <p class="text-xs text-gray-400">
+<div class="mt-4 pl-4 border-l-2 border-[#D4B06A]/35">
+    <p class="text-xs text-[#F0D79A]/85">
         {{ $comment->user->name }} · {{ $comment->created_at->diffForHumans() }}
     </p>
-    <div class="text-gray-800 whitespace-pre-line">{{ $comment->body }}</div>
+    <div class="text-[#C7D2E0] whitespace-pre-line mt-0.5">{{ $comment->body }}</div>
 
     @auth
-        <div class="flex gap-4 mt-1 text-xs">
+        <div class="flex gap-4 mt-1.5 text-xs">
             <details>
-                <summary class="cursor-pointer text-indigo-600">Reply</summary>
+                <summary class="cursor-pointer text-[#F0D79A] hover:underline">Reply</summary>
                 <form method="POST" action="{{ route('comments.store', $post) }}" class="mt-2 space-y-2">
                     @csrf
                     <input type="hidden" name="parent_id" value="{{ $comment->id }}">
                     <textarea name="body" rows="2" required
-                              class="w-full border-gray-300 rounded-md shadow-sm text-sm"></textarea>
-                    <x-primary-button>Reply</x-primary-button>
+                              class="w-full bg-[#060914] border border-[#D4B06A]/35 focus:border-[#F0D79A] focus:ring-[#F0D79A] text-[#FFFFFF] rounded-lg shadow-sm text-sm"></textarea>
+                    <button type="submit"
+                            class="px-3 py-1.5 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] text-xs font-bold rounded-lg btn-glow transition-all cursor-pointer">
+                        Reply
+                    </button>
                 </form>
             </details>
 
@@ -21,7 +24,7 @@
                 <form method="POST" action="{{ route('comments.destroy', $comment) }}"
                       onsubmit="return confirm('Delete this comment?')">
                     @csrf @method('DELETE')
-                    <button class="text-red-600">Delete</button>
+                    <button class="text-red-400 hover:underline cursor-pointer">Delete</button>
                 </form>
             @endif
         </div>

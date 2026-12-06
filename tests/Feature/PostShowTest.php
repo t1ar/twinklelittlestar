@@ -13,12 +13,6 @@ class PostShowTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function beforeRefreshingDatabase(): void
-    {
-        config()->set('database.default', 'sqlite');
-        config()->set('database.connections.sqlite.database', ':memory:');
-    }
-
     public function test_community_post_links_to_page_with_threaded_comments(): void
     {
         $user = User::factory()->create();
