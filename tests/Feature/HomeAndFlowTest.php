@@ -38,7 +38,7 @@ class HomeAndFlowTest extends TestCase
         $this->assertDatabaseHas('community_user', [
             'community_id' => $community->id,
             'user_id' => $user->id,
-            'role' => 'mod',
+            'role' => 'admin',
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -39,6 +40,13 @@ class LoginRequest extends FormRequest
 
         $loginId = trim((string) $this->input('login_id'));
         $field = filter_var($loginId, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+
+        $existingUser = User::where($field, $loginId)->first();
+        if ($existingUser !== null && $existingUser->password === null) {
+            throw ValidationException::withMessages([
+                'login_id' => 'This account uses Google Sign-In. Please continue with Google or use Forgot Password to set a password.',
+            ]);
+        }
 
         if (! Auth::attempt([
             $field => $loginId,

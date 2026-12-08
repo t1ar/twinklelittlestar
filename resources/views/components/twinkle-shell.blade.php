@@ -53,19 +53,75 @@
                 <!-- Notifications -->
                 <div class="relative">
                     <button type="button" id="notifBtn" aria-label="Notifications"
+                        data-summary-url="{{ route('notifications.summary') }}"
                         class="relative p-2 rounded-full text-[#D4B06A] hover:text-[#F0D79A] nav-hover-gold transition-colors cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 01-6 0"/>
                         </svg>
-                        <span id="notifDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F0D79A]"></span>
+                        <span id="notifBadge"
+                              class="{{ ($navUnreadCount ?? 0) > 0 ? '' : 'hidden' }} absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D4B06A] text-[#764E00] text-[10px] font-bold flex items-center justify-center leading-none">
+                            {{ ($navUnreadCount ?? 0) > 99 ? '99+' : ($navUnreadCount ?? 0) }}
+                        </span>
                     </button>
 
-                    <div id="notifDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-64 rounded-xl p-3.5 z-50 text-xs">
-                        <div class="pb-2 mb-2 border-b border-[#D4B06A]/30">
+                    <div id="notifDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-80 max-w-[90vw] rounded-xl p-3.5 z-50 text-xs border border-[#D4B06A]/25">
+                        <div class="flex items-center justify-between pb-2 mb-2 border-b border-[#D4B06A]/30">
                             <p class="font-semibold text-[#FFFFFF]">Notifications</p>
+                            <form method="POST" action="{{ route('notifications.read-all') }}">
+                                @csrf
+                                <button type="submit" class="text-[11px] text-[#F0D79A] hover:underline cursor-pointer">
+                                    Mark all read
+                                </button>
+                            </form>
                         </div>
-                        <p id="notifListEmpty" class="text-[#C7D2E0]/55 py-2">Empty...</p>
-                        <div id="notifItems" class="space-y-2 max-h-60 overflow-y-auto"></div>
+
+                        <p id="notifListEmpty" class="{{ ($navNotifications ?? collect())->isEmpty() ? '' : 'hidden' }} text-[#C7D2E0]/55 py-3 text-center">
+                            No notifications yet.
+                        </p>
+
+                        <div id="notifItems" class="space-y-1.5 max-h-72 overflow-y-auto">
+                            @foreach (($navNotifications ?? collect()) as $notif)
+                                @php
+                                    $cat = (string) ($notif->data['category'] ?? 'community');
+                                    $catLabel = match ($cat) {
+                                        'security' => 'Security',
+                                        'mod_queue' => 'Mod Queue',
+                                        'social' => 'Social',
+                                        default => 'Community',
+                                    };
+                                    $catClass = match ($cat) {
+                                        'security' => 'bg-rose-500/15 text-rose-300 border-rose-400/40',
+                                        'mod_queue' => 'bg-indigo-500/15 text-indigo-300 border-indigo-400/40',
+                                        'social' => 'bg-sky-500/15 text-sky-300 border-sky-400/40',
+                                        default => 'bg-[#D4B06A]/15 text-[#F0D79A] border-[#D4B06A]/40',
+                                    };
+                                @endphp
+                                <a href="{{ route('notifications.open', $notif->id) }}"
+                                   class="block p-2 rounded-lg nav-hover-gold transition-colors {{ $notif->read_at === null ? 'bg-[#060914] border border-[#D4B06A]/25' : '' }}">
+                                    <div class="flex items-center justify-between gap-2 mb-0.5">
+                                        <span class="px-1.5 py-0.5 text-[9px] font-semibold uppercase rounded border {{ $catClass }}">
+                                            {{ $catLabel }}
+                                        </span>
+                                        <span class="text-[10px] text-[#C7D2E0]/60 flex items-center gap-1">
+                                            {{ $notif->created_at?->diffForHumans() }}
+                                            @if ($notif->read_at === null)
+                                                <span class="w-1.5 h-1.5 rounded-full bg-[#F0D79A] inline-block"></span>
+                                            @endif
+                                        </span>
+                                    </div>
+                                    <p class="font-semibold text-[#FFFFFF] leading-snug">{{ $notif->data['title'] ?? 'Notification' }}</p>
+                                    @if (! empty($notif->data['body']))
+                                        <p class="text-[#C7D2E0]/80 text-[11px] line-clamp-2 mt-0.5">{{ $notif->data['body'] }}</p>
+                                    @endif
+                                </a>
+                            @endforeach
+                        </div>
+
+                        <div class="pt-2 mt-2 border-t border-[#D4B06A]/20 text-center">
+                            <a href="{{ route('notifications.index') }}" class="text-[11px] font-semibold text-[#F0D79A] hover:underline">
+                                View all notifications
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -164,6 +220,15 @@
             </a>
 
             @auth
+                <!-- Notifications -->
+                <a href="{{ route('notifications.index') }}"
+                   class="nav-hover-gold flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm {{ ($active === 'notifications' || request()->routeIs('notifications.*')) ? 'bg-[#F0D79A]/15 text-[#F0D79A] font-semibold' : 'text-[#C7D2E0]' }}">
+                    <svg class="w-5 h-5 shrink-0 {{ ($active === 'notifications' || request()->routeIs('notifications.*')) ? 'text-[#F0D79A]' : 'text-[#D4B06A]' }}" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 01-6 0"/>
+                    </svg>
+                    <span class="whitespace-nowrap lg:opacity-0 lg:group-hover/nav:opacity-100 transition-opacity duration-200">Notifications</span>
+                </a>
+
                 <!-- Create (+ Community) -->
                 <div>
                     <button type="button" id="navCreateToggle"

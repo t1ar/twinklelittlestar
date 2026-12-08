@@ -403,6 +403,11 @@ Semua batas gambar diatur di `config/images.php`:
 - Pastikan `sail artisan storage:link` sudah dijalankan agar gambar di `/storage/posts/...` dapat diakses
 - Untuk membersihkan file yatim akibat cascade delete DB (hapus komunitas/user), jalankan `sail artisan images:cleanup` (mendukung `--dry-run`)
 
+### 5.9 Email Dev Mode & Login Google
+
+- **Forgot Password Dev Mode**: selama `APP_ENV=local` dan `MAIL_MAILER=log`, email reset password & security alert ditangkap ke `/dev/mailbox` dan tombol **Open Reset Link (Dev Mode)** muncul langsung di `/forgot-password`. Di produksi, atur `MAIL_MAILER=smtp` (atau `resend`) beserta kredensialnya.
+- **Login dengan Google**: memakai `laravel/socialite` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`). Jika `GOOGLE_CLIENT_ID` masih kosong di lokal (`APP_ENV=local`), tombol **Continue with Google** otomatis membuka **Google Sign-In Simulator** (`/auth/google/dev`).
+
 **Catatan Produksi (Production Notes):**
 - Gunakan **persistent volume** untuk `storage/app/public` agar gambar tidak hilang saat container dibuat ulang, dan sertakan folder ini dalam backup rutin
 - Nginx: atur `client_max_body_size 25M;` dan header cache panjang untuk file gambar yang sudah di-hash: `Cache-Control: public, max-age=31536000, immutable`

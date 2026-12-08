@@ -15,7 +15,14 @@
         @forelse ($communities as $community)
             <a href="{{ route('communities.show', $community) }}"
                class="block panel-elevated p-5 rounded-xl border border-[#D4B06A]/15 hover:border-[#D4B06A]/45 transition">
-                <div class="font-semibold text-[#FFFFFF] text-lg">t/{{ $community->name }}</div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-[#FFFFFF] text-lg">t/{{ $community->name }}</span>
+                    @if ($community->isPrivate())
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/40">
+                            Private
+                        </span>
+                    @endif
+                </div>
                 @if ($community->description)
                     <p class="text-sm text-[#C7D2E0] mt-1">{{ $community->description }}</p>
                 @endif

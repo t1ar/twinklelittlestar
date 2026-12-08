@@ -51,6 +51,10 @@
                             class="settings-tab nav-hover-gold shrink-0 md:w-full text-left px-3.5 py-2.5 rounded-md text-xs font-medium text-[#C7D2E0] transition-colors cursor-pointer">
                             About
                         </button>
+                        <a href="{{ route('notifications.index') }}#preferences"
+                           class="nav-hover-gold shrink-0 md:w-full text-left px-3.5 py-2.5 rounded-md text-xs font-medium text-[#F0D79A] transition-colors">
+                            Notifications
+                        </a>
                         <div class="shrink-0 md:w-full md:pt-1.5 md:mt-0.5 md:border-t border-l md:border-l-0 pl-1.5 md:pl-0 border-[#C7D2E0]/15 flex md:flex-col items-center md:items-stretch gap-1">
                             <button type="button" id="logoutBtn"
                                 class="nav-hover-gold shrink-0 md:w-full text-left px-3.5 py-2.5 rounded-md text-xs font-medium text-[#C7D2E0] transition-colors cursor-pointer">

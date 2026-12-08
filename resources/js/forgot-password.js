@@ -1,89 +1,26 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const backBtn = document.getElementById('backBtn');
-    const stepEmail = document.getElementById('stepEmail');
-    const stepCode = document.getElementById('stepCode');
+    const starField = document.getElementById('starField');
+    if (starField && starField.children.length === 0) {
+        const totalStars = 75;
+        const sizes = [1, 1.5, 2, 2.5];
+        const colors = ['#F8F6EE', '#C7D2E0', '#F0D79A'];
 
-    const emailForm = document.getElementById('emailStepForm');
-    const emailInput = document.getElementById('reset_email');
-    const emailError = document.getElementById('resetEmailError');
-    const sentEmailDisplay = document.getElementById('sentEmailDisplay');
-    const demoCodeText = document.getElementById('demoCodeText');
+        for (let i = 0; i < totalStars; i++) {
+            const star = document.createElement('span');
+            const size = sizes[Math.floor(Math.random() * sizes.length)];
+            const color = colors[Math.floor(Math.random() * colors.length)];
 
-    const codeForm = document.getElementById('codeStepForm');
-    const codeInput = document.getElementById('verification_code');
-    const codeError = document.getElementById('codeError');
-    const changeEmailBtn = document.getElementById('changeEmailBtn');
-    const resendCodeBtn = document.getElementById('resendCodeBtn');
+            star.className = 'sky-star';
+            star.style.width = `${size}px`;
+            star.style.height = `${size}px`;
+            star.style.left = `${(1 + Math.random() * 98).toFixed(2)}%`;
+            star.style.top = `${(2 + Math.random() * 96).toFixed(2)}%`;
+            star.style.backgroundColor = color;
+            star.style.boxShadow = size >= 2 ? `0 0 ${size * 2.5}px rgba(248, 246, 238, 0.45)` : 'none';
+            star.style.animationDuration = `${(2.4 + Math.random() * 4.2).toFixed(2)}s`;
+            star.style.animationDelay = `${(-Math.random() * 5).toFixed(2)}s`;
 
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    let generatedCode = '';
-
-    // Kembali ke halaman sebelumnya 
-    backBtn?.addEventListener('click', () => {
-        if (window.history.length > 1) {
-            window.history.back();
-        } else {
-            window.location.href = '/settings';
+            starField.appendChild(star);
         }
-    });
-
-    // Isi otomatis email jika disimpan dari halaman settings
-    const savedEmail = sessionStorage.getItem('tls_reset_email');
-    if (savedEmail && emailInput) {
-        emailInput.value = savedEmail;
     }
-
-    function generateSixDigitCode() {
-        return String(Math.floor(100000 + Math.random() * 900000));
-    }
-
-    function showCodeStep() {
-        stepEmail.classList.add('hidden');
-        stepCode.classList.remove('hidden');
-    }
-
-    function showEmailStep() {
-        stepCode.classList.add('hidden');
-        stepEmail.classList.remove('hidden');
-    }
-
-    // Validasi email & buat kode 
-    emailForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const val = emailInput.value.trim();
-        const valid = emailPattern.test(val);
-        emailError.classList.toggle('is-visible', !valid);
-        if (!valid) return;
-
-        generatedCode = generateSixDigitCode();
-        sessionStorage.setItem('tls_reset_email', val);
-        sentEmailDisplay.textContent = val;
-        demoCodeText.textContent = generatedCode;
-        codeInput.value = '';
-        codeError.classList.remove('is-visible');
-        showCodeStep();
-    });
-
-    changeEmailBtn?.addEventListener('click', showEmailStep);
-
-    // Kirim ulang kode verifikasi baru
-    resendCodeBtn?.addEventListener('click', () => {
-        generatedCode = generateSixDigitCode();
-        demoCodeText.textContent = generatedCode;
-        codeInput.value = '';
-        codeError.classList.remove('is-visible');
-    });
-
-    //lanjut ke reset password 
-    codeForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const entered = codeInput.value.trim();
-        const isMatch = /^\d{6}$/.test(entered) && entered === generatedCode;
-        codeError.classList.toggle('is-visible', !isMatch);
-
-        if (isMatch) {
-            sessionStorage.setItem('tls_code_verified', 'true');
-            window.location.href = '/reset-password';
-        }
-    });
 });

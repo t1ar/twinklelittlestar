@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\CommunityModerationController;
+use App\Http\Controllers\DevMailboxController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -11,6 +14,10 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 
 Route::get('/homepage', fn () => redirect()->route('home'))->name('homepage');
 Route::get('/dashboard', fn () => redirect()->route('home'));
+
+// Local-only Dev Mailbox (404 outside local/testing or when real mailer is configured)
+Route::get('/dev/mailbox', [DevMailboxController::class, 'index'])->name('dev.mailbox.index');
+Route::delete('/dev/mailbox', [DevMailboxController::class, 'clear'])->name('dev.mailbox.clear');
 
 // TnC (publik)
 Route::view('/tnc', 'auth.tnc')->name('tnc');
@@ -34,6 +41,21 @@ Route::middleware('auth')->group(function () {
     Route::post('/t/{community}/join', [CommunityController::class, 'join'])->name('communities.join');
     Route::delete('/t/{community}/leave', [CommunityController::class, 'leave'])->name('communities.leave');
 
+    // Community Moderation & Roles
+    Route::get('/t/{community}/manage', [CommunityModerationController::class, 'index'])->name('communities.manage');
+    Route::put('/t/{community}/settings', [CommunityModerationController::class, 'updateSettings'])->name('communities.settings.update');
+    Route::post('/t/{community}/roles', [CommunityModerationController::class, 'storeRole'])->name('communities.roles.store');
+    Route::put('/t/{community}/roles/{role}', [CommunityModerationController::class, 'updateRole'])->name('communities.roles.update');
+    Route::delete('/t/{community}/roles/{role}', [CommunityModerationController::class, 'destroyRole'])->name('communities.roles.destroy');
+    Route::put('/t/{community}/members/{user}/roles', [CommunityModerationController::class, 'syncMemberRoles'])->name('communities.members.roles.sync');
+    Route::delete('/t/{community}/members/{user}/kick', [CommunityModerationController::class, 'kick'])->name('communities.members.kick');
+    Route::post('/t/{community}/members/{user}/ban', [CommunityModerationController::class, 'ban'])->name('communities.members.ban');
+    Route::delete('/t/{community}/bans/{user}', [CommunityModerationController::class, 'unban'])->name('communities.bans.destroy');
+    Route::post('/t/{community}/requests/{joinRequest}/approve', [CommunityModerationController::class, 'approveJoinRequest'])->name('communities.requests.approve');
+    Route::post('/t/{community}/requests/{joinRequest}/reject', [CommunityModerationController::class, 'rejectJoinRequest'])->name('communities.requests.reject');
+    Route::post('/t/{community}/posts/{post}/approve', [CommunityModerationController::class, 'approvePost'])->name('communities.posts.approve');
+    Route::post('/t/{community}/posts/{post}/reject', [CommunityModerationController::class, 'rejectPost'])->name('communities.posts.reject');
+
     // Posts
     Route::get('/t/{community}/submit', [PostController::class, 'create'])->name('posts.create');
     Route::post('/t/{community}/posts', [PostController::class, 'store'])
@@ -44,6 +66,18 @@ Route::middleware('auth')->group(function () {
     // Comments
     Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->name('comments.store');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+
+    // Notifications
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/summary', [NotificationController::class, 'summary'])
+        ->middleware('throttle:60,1')
+        ->name('notifications.summary');
+    Route::get('/notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::delete('/notifications/clear-read', [NotificationController::class, 'clearRead'])->name('notifications.clear-read');
+    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
+    Route::put('/notifications/preferences', [NotificationController::class, 'updatePreferences'])->name('notifications.preferences.update');
 });
 
 // Public pages (keep these after the routes above)

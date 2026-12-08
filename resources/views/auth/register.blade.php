@@ -119,6 +119,27 @@
                     </button>
                 </div>
             </form>
+
+            @if (\App\Support\DevMailbox::isGoogleLoginAvailable())
+                <div class="w-full max-w-[360px] mx-auto mt-4 space-y-2.5">
+                    <div class="flex items-center gap-3 text-[11px] uppercase tracking-wider text-[#C7D2E0]/55">
+                        <span class="h-[1px] flex-1 bg-[#D4B06A]/20"></span>
+                        <span>or</span>
+                        <span class="h-[1px] flex-1 bg-[#D4B06A]/20"></span>
+                    </div>
+
+                    <a href="{{ route('auth.google.redirect') }}"
+                       class="w-full py-2 px-4 rounded-md bg-[#060914] border border-[#D4B06A]/40 text-[#FFFFFF] text-xs sm:text-sm font-medium nav-hover-gold transition-colors flex items-center justify-center gap-2.5">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/>
+                        </svg>
+                        <span>Continue with Google</span>
+                        @if (\App\Support\DevMailbox::isGoogleDevSimulatorEnabled())
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#D4B06A]/20 text-[#F0D79A]">Dev</span>
+                        @endif
+                    </a>
+                </div>
+            @endif
         </div>
 
         <div class="mt-3">

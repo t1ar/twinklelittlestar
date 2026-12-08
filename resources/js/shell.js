@@ -196,4 +196,108 @@ document.addEventListener('DOMContentLoaded', () => {
             closeLightbox();
         }
     });
+
+    // 8. Lightweight 60s visibility-aware notification polling
+    const notifSummaryUrl = notifBtn?.getAttribute('data-summary-url');
+    const notifBadge = document.getElementById('notifBadge');
+    const notifItemsEl = document.getElementById('notifItems');
+    const notifListEmptyEl = document.getElementById('notifListEmpty');
+
+    function categoryBadgeMeta(category) {
+        switch (category) {
+            case 'security':
+                return { label: 'Security', cls: 'bg-rose-500/15 text-rose-300 border-rose-400/40' };
+            case 'mod_queue':
+                return { label: 'Mod Queue', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/40' };
+            case 'social':
+                return { label: 'Social', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/40' };
+            default:
+                return { label: 'Community', cls: 'bg-[#D4B06A]/15 text-[#F0D79A] border-[#D4B06A]/40' };
+        }
+    }
+
+    function renderNotificationSummary(payload) {
+        if (!payload || typeof payload.unread_count !== 'number') return;
+
+        if (notifBadge) {
+            if (payload.unread_count > 0) {
+                notifBadge.textContent = payload.unread_count > 99 ? '99+' : String(payload.unread_count);
+                notifBadge.classList.remove('hidden');
+            } else {
+                notifBadge.classList.add('hidden');
+            }
+        }
+
+        if (!notifItemsEl || !Array.isArray(payload.items)) return;
+
+        notifItemsEl.replaceChildren();
+        if (payload.items.length === 0) {
+            notifListEmptyEl?.classList.remove('hidden');
+            return;
+        }
+        notifListEmptyEl?.classList.add('hidden');
+
+        for (const item of payload.items) {
+            const link = document.createElement('a');
+            link.href = item.open_url || '/notifications';
+            link.className = 'block p-2 rounded-lg nav-hover-gold transition-colors' +
+                (item.read ? '' : ' bg-[#060914] border border-[#D4B06A]/25');
+
+            const topRow = document.createElement('div');
+            topRow.className = 'flex items-center justify-between gap-2 mb-0.5';
+
+            const meta = categoryBadgeMeta(item.category);
+            const pill = document.createElement('span');
+            pill.className = 'px-1.5 py-0.5 text-[9px] font-semibold uppercase rounded border ' + meta.cls;
+            pill.textContent = meta.label;
+
+            const timeWrap = document.createElement('span');
+            timeWrap.className = 'text-[10px] text-[#C7D2E0]/60 flex items-center gap-1';
+            timeWrap.textContent = item.created_at_human || '';
+
+            if (!item.read) {
+                const dot = document.createElement('span');
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-[#F0D79A] inline-block';
+                timeWrap.appendChild(dot);
+            }
+
+            topRow.appendChild(pill);
+            topRow.appendChild(timeWrap);
+
+            const titleEl = document.createElement('p');
+            titleEl.className = 'font-semibold text-[#FFFFFF] leading-snug';
+            titleEl.textContent = item.title || 'Notification';
+
+            link.appendChild(topRow);
+            link.appendChild(titleEl);
+
+            if (item.body) {
+                const bodyEl = document.createElement('p');
+                bodyEl.className = 'text-[#C7D2E0]/80 text-[11px] line-clamp-2 mt-0.5';
+                bodyEl.textContent = item.body;
+                link.appendChild(bodyEl);
+            }
+
+            notifItemsEl.appendChild(link);
+        }
+    }
+
+    async function pollNotifications() {
+        if (!notifSummaryUrl || document.visibilityState !== 'visible') return;
+        try {
+            const res = await fetch(notifSummaryUrl, {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            renderNotificationSummary(data);
+        } catch {
+            // Silently ignore transient network errors
+        }
+    }
+
+    if (notifSummaryUrl) {
+        setInterval(pollNotifications, 60000);
+    }
 });
