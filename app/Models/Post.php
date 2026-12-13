@@ -37,6 +37,14 @@ class Post extends Model
             if ($paths !== []) {
                 Storage::disk(config('images.disk', 'public'))->delete($paths);
             }
+
+            $commentIds = $post->comments()->pluck('id');
+            if ($commentIds->isNotEmpty()) {
+                Vote::where('votable_type', Comment::class)
+                    ->whereIn('votable_id', $commentIds)
+                    ->delete();
+            }
+            $post->votes()->delete();
         });
     }
 

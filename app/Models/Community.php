@@ -211,6 +211,11 @@ class Community extends Model
         return $this->canCreatePost($user);
     }
 
+    public function canVote(?User $user): bool
+    {
+        return $this->canComment($user);
+    }
+
     public function bypassesPostApproval(?User $user): bool
     {
         return $this->hasPermission($user, 'approve_posts');

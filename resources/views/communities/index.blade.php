@@ -1,41 +1,47 @@
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex justify-between items-center gap-3">
-            <h2 class="font-semibold text-xl text-[#FFFFFF] leading-tight">Communities</h2>
+<x-app-layout active="communities">
+    <div class="py-6 sm:py-8 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3 pb-2">
+            <div>
+                <h1 class="font-bold text-2xl text-ink-strong tracking-tight">Communities</h1>
+                <p class="text-xs text-ink-muted mt-0.5">Browse spaces and join conversations</p>
+            </div>
             @auth
                 <a href="{{ route('communities.create') }}"
-                   class="px-4 py-2 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] text-sm font-bold rounded-lg btn-glow transition-all">
+                   class="px-4 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-sm font-bold rounded-lg btn-glow">
                     Create community
                 </a>
             @endauth
         </div>
-    </x-slot>
-
-    <div class="py-8 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
         @forelse ($communities as $community)
             <a href="{{ route('communities.show', $community) }}"
-               class="block panel-elevated p-5 rounded-xl border border-[#D4B06A]/15 hover:border-[#D4B06A]/45 transition">
+               class="block panel-elevated p-5 rounded-xl border border-hairline/20 hover:border-accent/45 transition-colors group">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-semibold text-[#FFFFFF] text-lg">t/{{ $community->name }}</span>
+                    <span class="font-semibold text-ink-strong text-lg group-hover:text-accent transition-colors">t/{{ $community->name }}</span>
                     @if ($community->isPrivate())
-                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/40">
+                        <span class="badge-role-purple px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/40">
                             Private
+                        </span>
+                    @else
+                        <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded-full bg-accent/15 text-accent border border-accent/35">
+                            Public
                         </span>
                     @endif
                 </div>
                 @if ($community->description)
-                    <p class="text-sm text-[#C7D2E0] mt-1">{{ $community->description }}</p>
+                    <p class="text-sm text-ink mt-1.5 max-w-[65ch]">{{ $community->description }}</p>
                 @endif
-                <p class="text-xs text-[#F0D79A]/85 mt-2">
+                <p class="font-mono text-xs text-ink-muted mt-2.5 tabular-nums">
                     {{ $community->members_count }} members · {{ $community->posts_count }} posts
                 </p>
             </a>
         @empty
-            <div class="panel-elevated p-8 rounded-xl border border-[#D4B06A]/15 text-center text-[#C7D2E0]">
+            <div class="panel-elevated p-10 rounded-xl border border-hairline/20 text-center text-sm text-ink-muted">
                 No communities yet. Be the first to create one!
             </div>
         @endforelse
 
-        {{ $communities->links() }}
+        <div>
+            {{ $communities->links() }}
+        </div>
     </div>
 </x-app-layout>

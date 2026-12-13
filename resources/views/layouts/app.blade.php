@@ -11,22 +11,23 @@
             if (localStorage.getItem('theme') === 'light') {
                 document.documentElement.classList.add('light-theme');
             }
+            if (localStorage.getItem('sidebarCollapsed') === 'true') {
+                document.documentElement.classList.add('sidebar-collapsed');
+            }
         </script>
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Borel&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Borel&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400..600&display=swap" rel="stylesheet">
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/css/anu.css', 'resources/js/app.js', 'resources/js/shell.js'])
     </head>
-    <body class="bg-[#060914] text-[#C7D2E0] antialiased">
+    <body class="bg-canvas text-ink antialiased">
         <x-twinkle-shell :active="$active ?? ''">
             @isset($header)
-                <div class="bg-[#0A0D19]/90 border-b border-[#D4B06A]/15 shadow-[0_4px_14px_rgba(0,0,0,0.35)]">
-                    <div class="max-w-6xl mx-auto py-5 px-4 sm:px-6 lg:px-8">
-                        {{ $header }}
-                    </div>
+                <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+                    {{ $header }}
                 </div>
             @endisset
 

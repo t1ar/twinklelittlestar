@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const size = sizes[Math.floor(Math.random() * sizes.length)];
             const color = colors[Math.floor(Math.random() * colors.length)];
 
-            const leftPct = 41 + Math.random() * 57;
+            const leftPct = 1 + Math.random() * 98;
             const topPct = 3 + Math.random() * 94;
             const duration = (2.4 + Math.random() * 4.2).toFixed(2) + 's';
             const delay = (-Math.random() * 5).toFixed(2) + 's';

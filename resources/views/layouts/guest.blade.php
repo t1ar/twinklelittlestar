@@ -9,24 +9,24 @@
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Borel&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Borel&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400..600&display=swap" rel="stylesheet">
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/css/anu.css', 'resources/js/app.js'])
     </head>
-    <body class="bg-[#060914] text-[#C7D2E0] antialiased">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 px-4">
+    <body class="bg-canvas text-ink antialiased">
+        <div class="min-h-[100dvh] flex flex-col sm:justify-center items-center pt-6 sm:pt-0 px-4">
             <div class="flex flex-col items-center gap-3">
-                <a href="{{ route('home') }}" class="logo-twinkle text-4xl text-[#FFFFFF] text-glow select-none">
+                <a href="{{ route('home') }}" class="logo-twinkle text-4xl text-ink-strong select-none">
                     Twinkle
                 </a>
-                <nav class="flex items-center gap-4 text-sm text-[#F0D79A]">
+                <nav class="flex items-center gap-4 text-sm text-accent">
                     <a href="{{ route('home') }}" class="hover:underline">{{ __('Home') }}</a>
                     <a href="{{ route('communities.index') }}" class="hover:underline">{{ __('Communities') }}</a>
                 </nav>
             </div>
 
-            <div class="w-full sm:max-w-md mt-6 px-6 py-5 panel-elevated border border-[#D4B06A]/20 rounded-xl overflow-hidden">
+            <div class="w-full sm:max-w-md mt-6 px-6 py-5 panel-elevated border border-hairline/20 rounded-xl overflow-hidden">
                 {{ $slot }}
             </div>
         </div>

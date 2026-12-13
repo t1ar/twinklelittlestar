@@ -1,7 +1,39 @@
+:root {
+    --tw-canvas: 6 9 20;
+    --tw-surface: 10 13 25;
+    --tw-surface-alt: 17 22 41;
+    --tw-ink: 199 210 224;
+    --tw-ink-strong: 248 250 252;
+    --tw-ink-muted: 138 150 168;
+    --tw-accent: 232 201 127;
+    --tw-accent-soft: 212 176 106;
+    --tw-accent-ink: 6 9 20;
+    --tw-hairline: 212 176 106;
+    --tw-danger: 224 108 117;
+    --tw-shadow-card: 0 6px 18px rgba(0, 0, 0, 0.36);
+    --tw-shadow-dropdown: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+
+html.light-theme:not(.auth-night) {
+    --tw-canvas: 248 247 244;
+    --tw-surface: 255 255 255;
+    --tw-surface-alt: 241 239 234;
+    --tw-ink: 39 39 42;
+    --tw-ink-strong: 24 24 27;
+    --tw-ink-muted: 100 116 139;
+    --tw-accent: 180 134 44;
+    --tw-accent-soft: 154 112 32;
+    --tw-accent-ink: 255 255 255;
+    --tw-hairline: 24 24 27;
+    --tw-danger: 220 38 38;
+    --tw-shadow-card: 0 2px 10px rgba(24, 24, 27, 0.05), 0 1px 2px rgba(24, 24, 27, 0.04);
+    --tw-shadow-dropdown: 0 12px 28px rgba(24, 24, 27, 0.12);
+}
+
 body {
-    font-family: 'DM Sans', 'Inter', sans-serif;
-    background-color: #060914;
-    color: #C7D2E0;
+    font-family: 'DM Sans', sans-serif;
+    background-color: rgb(var(--tw-canvas));
+    color: rgb(var(--tw-ink));
 }
 
 /* Menghilangkan space kosong di bawah font Borel */
@@ -16,39 +48,22 @@ body {
 }
 
 .text-glow {
-    text-shadow: 0 0 10px rgba(240, 215, 154, 0.22);
+    letter-spacing: -0.02em;
 }
 
-.btn-glow:hover {
-    box-shadow: 0 4px 14px rgba(240, 215, 154, 0.28);
+.btn-glow {
+    transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-.person-glow {
-    filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
-}
-
-/* Animasi kapten berputar di login & register */
-@keyframes kaptenSpin {
-    0% {
-        transform: rotate(0deg) scale(1);
-    }
-    50% {
-        transform: rotate(180deg) scale(1.03);
-    }
-    100% {
-        transform: rotate(360deg) scale(1);
-    }
-}
-
-.kapten-spin {
-    animation: kaptenSpin 9s linear infinite;
+.btn-glow:active {
+    transform: translateY(-1px);
 }
 
 .field-error {
     display: none;
     margin-top: 0.25rem;
     font-size: 0.75rem;
-    color: #F0D79A;
+    color: rgb(var(--tw-danger));
 }
 
 .field-error.is-visible {
@@ -72,6 +87,10 @@ body {
     animation: skyTwinkle var(--twinkle-dur, 3.6s) ease-in-out infinite;
 }
 
+html.light-theme:not(.auth-night) .night-stars {
+    display: none !important;
+}
+
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }
@@ -81,25 +100,25 @@ body {
     scrollbar-width: none;
 }
 
-/* Hover kuning transparan untuk navbar, dropdown, & settings */
+/* Hover accent transparan untuk navbar, dropdown, & settings */
 .nav-hover-gold {
     transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .nav-hover-gold:hover {
-    background-color: rgba(240, 215, 154, 0.15) !important;
-    color: #F0D79A !important;
+    background-color: rgb(var(--tw-accent) / 0.14) !important;
+    color: rgb(var(--tw-accent)) !important;
 }
 
-/* Shadow panel terfokus (opacity & sebaran ringan) */
+/* Shadow panel terfokus */
 .panel-elevated {
-    background-color: #0A0D19;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+    background-color: rgb(var(--tw-surface));
+    box-shadow: var(--tw-shadow-card);
 }
 
 .dropdown-elevated {
-    background-color: #0A0D19;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+    background-color: rgb(var(--tw-surface));
+    box-shadow: var(--tw-shadow-dropdown);
 }
 
 .settings-panel:not(.hidden) {
@@ -117,19 +136,47 @@ body {
     }
 }
 
-/* Light Mode: Greyscale langsung dari warna Dark Mode */
-html.light-theme {
-    filter: grayscale(100%) brightness(1.06);
-    background-color: #090909;
+/* Light-mode legible semantic badges */
+html.light-theme:not(.auth-night) .badge-role-sky {
+    background-color: rgb(14 165 233 / 0.12);
+    color: rgb(3 105 161);
+    border-color: rgb(14 165 233 / 0.3);
 }
 
-html.light-theme body {
-    background-color: #090909;
+html.light-theme:not(.auth-night) .badge-role-emerald {
+    background-color: rgb(16 185 129 / 0.12);
+    color: rgb(4 120 87);
+    border-color: rgb(16 185 129 / 0.3);
 }
 
-html.light-theme .panel-elevated,
-html.light-theme .dropdown-elevated {
-    background-color: #0C0C0C;
+html.light-theme:not(.auth-night) .badge-role-rose {
+    background-color: rgb(244 63 94 / 0.12);
+    color: rgb(190 18 60);
+    border-color: rgb(244 63 94 / 0.3);
+}
+
+html.light-theme:not(.auth-night) .badge-role-purple {
+    background-color: rgb(168 85 247 / 0.12);
+    color: rgb(126 34 206);
+    border-color: rgb(168 85 247 / 0.3);
+}
+
+html.light-theme:not(.auth-night) .badge-role-amber {
+    background-color: rgb(245 158 11 / 0.14);
+    color: rgb(180 83 9);
+    border-color: rgb(245 158 11 / 0.35);
+}
+
+html.light-theme:not(.auth-night) .badge-role-indigo {
+    background-color: rgb(99 102 241 / 0.12);
+    color: rgb(67 56 202);
+    border-color: rgb(99 102 241 / 0.3);
+}
+
+html.light-theme:not(.auth-night) .badge-role-slate {
+    background-color: rgb(100 116 139 / 0.12);
+    color: rgb(51 65 85);
+    border-color: rgb(100 116 139 / 0.3);
 }
 
 /* Kunci tampilan malam di halaman Auth */
@@ -140,17 +187,13 @@ html.auth-night.light-theme {
     color: #C7D2E0 !important;
 }
 
-/* Submenu Create: tertutup tidak makan tinggi, terbuka mengembang halus */
-.create-submenu {
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
-    padding-top: 0;
-    transition: max-height 0.25s ease, opacity 0.2s ease, padding-top 0.25s ease;
-}
-
-.create-submenu.is-open {
-    max-height: 6rem;
-    opacity: 1;
-    padding-top: 0.25rem;
+/* Desktop collapsible left sidebar */
+@media (min-width: 1024px) {
+    html.sidebar-collapsed #desktopSidebar {
+        width: 0;
+        border-right-width: 0;
+        opacity: 0;
+        overflow: hidden;
+        pointer-events: none;
+    }
 }

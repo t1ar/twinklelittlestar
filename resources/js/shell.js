@@ -22,26 +22,34 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // 2. Display Mode Toggle (Greyscale dari Dark Mode)
+    // 2. Display Mode Toggle (Midnight Sky Dark / Daylight Paper Light)
     const moonIcon = document.getElementById('themeIconMoon');
     const sunIcon = document.getElementById('themeIconSun');
+    const topbarMoon = document.getElementById('topbarThemeMoon');
+    const topbarSun = document.getElementById('topbarThemeSun');
     const dropdownThemeToggle = document.getElementById('dropdownThemeToggle');
+    const topbarThemeToggle = document.getElementById('topbarThemeToggle');
 
     function syncThemeIcons() {
         const isLight = document.documentElement.classList.contains('light-theme');
         moonIcon?.classList.toggle('hidden', isLight);
         sunIcon?.classList.toggle('hidden', !isLight);
+        topbarMoon?.classList.toggle('hidden', isLight);
+        topbarSun?.classList.toggle('hidden', !isLight);
     }
 
-    syncThemeIcons();
-
-    dropdownThemeToggle?.addEventListener('click', (e) => {
+    function toggleDisplayMode(e) {
         e.stopPropagation();
         const isLight = !document.documentElement.classList.contains('light-theme');
         document.documentElement.classList.toggle('light-theme', isLight);
         localStorage.setItem('theme', isLight ? 'light' : 'dark');
         syncThemeIcons();
-    });
+    }
+
+    syncThemeIcons();
+
+    dropdownThemeToggle?.addEventListener('click', toggleDisplayMode);
+    topbarThemeToggle?.addEventListener('click', toggleDisplayMode);
 
     // 3. Dropdown Notifications & Profile (stopImmediatePropagation agar tidak bentrok)
     const notifBtn = document.getElementById('notifBtn');
@@ -102,98 +110,190 @@ document.addEventListener('DOMContentLoaded', () => {
     closeMobileSidebarBtn?.addEventListener('click', closeSidebar);
     mobileSidebarBackdrop?.addEventListener('click', closeSidebar);
 
-    // 5. Tombol Create di Navbar agar langsung membuka form saat berada di /homepage
-    const navCreatePostLink = document.getElementById('navCreatePostLink');
-    const navCreateCommunityLink = document.getElementById('navCreateCommunityLink');
+    // 4b. Desktop Collapsible Sidebar
+    const desktopSidebarToggle = document.getElementById('desktopSidebarToggle');
 
-    navCreatePostLink?.addEventListener('click', (e) => {
-        const openPostBtn = document.getElementById('openCreatePostBtn');
-        if (openPostBtn) {
-            e.preventDefault();
-            openPostBtn.click();
-            closeSidebar();
-        }
-    });
-
-    navCreateCommunityLink?.addEventListener('click', (e) => {
-        const openCommBtn = document.getElementById('openCreateCommunityBtn');
-        if (openCommBtn) {
-            e.preventDefault();
-            openCommBtn.click();
-            closeSidebar();
-        }
-    });
-
-    if (window.location.hash === '#create-post') {
-        document.getElementById('openCreatePostBtn')?.click();
-    } else if (window.location.hash === '#create-community') {
-        document.getElementById('openCreateCommunityBtn')?.click();
+    function syncDesktopSidebarAria() {
+        const isCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
+        desktopSidebarToggle?.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
     }
 
-    // Toggle submenu Create saat tombol Create diklik
-    const navCreateToggle = document.getElementById('navCreateToggle');
-    const navCreateSubmenu = document.getElementById('navCreateSubmenu');
+    syncDesktopSidebarAria();
 
-    navCreateToggle?.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        navCreateSubmenu?.classList.toggle('is-open');
+    desktopSidebarToggle?.addEventListener('click', () => {
+        const isCollapsed = document.documentElement.classList.toggle('sidebar-collapsed');
+        localStorage.setItem('sidebarCollapsed', isCollapsed ? 'true' : 'false');
+        syncDesktopSidebarAria();
     });
 
-    // 6. Floating Messages Popover
-    const floatingMessagesBtn = document.getElementById('floatingMessagesBtn');
-    const messagesPopover = document.getElementById('messagesPopover');
-    const closeMessagesPopover = document.getElementById('closeMessagesPopover');
-
-    floatingMessagesBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        messagesPopover?.classList.toggle('hidden');
-    });
-
-    closeMessagesPopover?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        messagesPopover?.classList.add('hidden');
-    });
-
-    messagesPopover?.addEventListener('click', (e) => {
-        e.stopPropagation();
-    });
-
-    // 7. Lightbox perbesar gambar saat diklik
+    // 5. Carousel Lightbox perbesar gambar saat diklik
     const imageLightboxModal = document.getElementById('imageLightboxModal');
     const imageLightboxImg = document.getElementById('imageLightboxImg');
     const closeImageLightboxBtn = document.getElementById('closeImageLightboxBtn');
+    const imageLightboxPrev = document.getElementById('imageLightboxPrev');
+    const imageLightboxNext = document.getElementById('imageLightboxNext');
+    const imageLightboxCounter = document.getElementById('imageLightboxCounter');
+    const imageLightboxDots = document.getElementById('imageLightboxDots');
 
-    function openLightbox(src) {
-        if (!src || !imageLightboxModal || !imageLightboxImg) return;
-        imageLightboxImg.src = src;
+    let lightboxItems = [];
+    let lightboxIndex = 0;
+    let lightboxRequestSeq = 0;
+
+    function renderLightbox() {
+        if (!imageLightboxModal || !imageLightboxImg || lightboxItems.length === 0) return;
+
+        const current = lightboxItems[lightboxIndex] || lightboxItems[0];
+        imageLightboxImg.src = current.url;
+        imageLightboxImg.alt = current.alt || 'Enlarged preview';
+
+        const isMulti = lightboxItems.length > 1;
+        imageLightboxPrev?.classList.toggle('hidden', !isMulti);
+        imageLightboxNext?.classList.toggle('hidden', !isMulti);
+
+        if (imageLightboxCounter) {
+            imageLightboxCounter.textContent = `${lightboxIndex + 1} / ${lightboxItems.length}`;
+            imageLightboxCounter.classList.toggle('hidden', !isMulti);
+        }
+
+        if (imageLightboxDots) {
+            imageLightboxDots.replaceChildren();
+            imageLightboxDots.classList.toggle('hidden', !isMulti);
+            imageLightboxDots.classList.toggle('flex', isMulti);
+
+            if (isMulti) {
+                lightboxItems.forEach((_, idx) => {
+                    const dot = document.createElement('button');
+                    dot.type = 'button';
+                    dot.setAttribute('aria-label', `Go to image ${idx + 1}`);
+                    dot.className = idx === lightboxIndex
+                        ? 'h-1.5 w-4 rounded-full bg-accent transition-all cursor-pointer'
+                        : 'h-1.5 w-1.5 rounded-full bg-ink-muted/50 hover:bg-ink-strong transition-all cursor-pointer';
+                    dot.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        lightboxIndex = idx;
+                        renderLightbox();
+                    });
+                    imageLightboxDots.appendChild(dot);
+                });
+            }
+        }
+    }
+
+    function openLightboxGallery(items, startIndex = 0) {
+        if (!Array.isArray(items) || items.length === 0 || !imageLightboxModal || !imageLightboxImg) return;
+        lightboxItems = items;
+        lightboxIndex = Math.max(0, Math.min(startIndex, items.length - 1));
         imageLightboxModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        renderLightbox();
     }
 
     function closeLightbox() {
+        lightboxRequestSeq += 1;
+        lightboxItems = [];
+        lightboxIndex = 0;
         imageLightboxModal?.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
         if (imageLightboxImg) imageLightboxImg.removeAttribute('src');
     }
 
-    document.addEventListener('click', (e) => {
+    function stepLightbox(delta) {
+        if (lightboxItems.length <= 1) return;
+        lightboxIndex = (lightboxIndex + delta + lightboxItems.length) % lightboxItems.length;
+        renderLightbox();
+    }
+
+    document.addEventListener('click', async (e) => {
+        const galleryTrigger = e.target.closest('[data-lightbox-trigger]');
+        if (galleryTrigger) {
+            e.preventDefault();
+            e.stopPropagation();
+            const container = galleryTrigger.closest('[data-lightbox-images]');
+            const raw = container?.getAttribute('data-lightbox-images');
+            const idx = Number(galleryTrigger.getAttribute('data-lightbox-index') || 0);
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        openLightboxGallery(parsed, idx);
+                        return;
+                    }
+                } catch {
+                    // Fallback to single image below
+                }
+            }
+        }
+
+        const endpointTrigger = e.target.closest('[data-lightbox-endpoint]');
+        if (endpointTrigger) {
+            e.preventDefault();
+            e.stopPropagation();
+            const endpoint = endpointTrigger.getAttribute('data-lightbox-endpoint');
+            const preview = endpointTrigger.getAttribute('data-lightbox-preview');
+            const alt = endpointTrigger.getAttribute('data-lightbox-alt') || 'Image preview';
+
+            if (preview) {
+                openLightboxGallery([{ url: preview, alt }], 0);
+            }
+
+            if (endpoint) {
+                const seq = ++lightboxRequestSeq;
+                try {
+                    const res = await fetch(endpoint, {
+                        headers: { Accept: 'application/json' },
+                        credentials: 'same-origin',
+                    });
+                    if (!res.ok || seq !== lightboxRequestSeq) return;
+                    const data = await res.json();
+                    if (seq !== lightboxRequestSeq) return;
+                    if (Array.isArray(data.images) && data.images.length > 0) {
+                        lightboxItems = data.images.map((item) => ({
+                            url: item.url,
+                            alt: item.alt || data.title || alt,
+                        }));
+                        lightboxIndex = 0;
+                        renderLightbox();
+                    }
+                } catch {
+                    // Keep preview image visible if network fails
+                }
+            }
+            return;
+        }
+
         const clickedImg = e.target.closest('img.post-photo, article img[alt="Post media"], #profilePageAvatar, #modalAvatarPreview');
         if (clickedImg && clickedImg.getAttribute('src')) {
             e.stopPropagation();
-            openLightbox(clickedImg.getAttribute('src'));
+            openLightboxGallery([{ url: clickedImg.getAttribute('src'), alt: clickedImg.getAttribute('alt') || 'Image preview' }], 0);
         }
+    });
+
+    imageLightboxPrev?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepLightbox(-1);
+    });
+
+    imageLightboxNext?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepLightbox(1);
     });
 
     closeImageLightboxBtn?.addEventListener('click', closeLightbox);
 
     imageLightboxModal?.addEventListener('click', (e) => {
-        if (e.target === imageLightboxModal) {
+        if (e.target === imageLightboxModal || e.target.parentElement === imageLightboxModal) {
             closeLightbox();
         }
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && imageLightboxModal && !imageLightboxModal.classList.contains('hidden')) {
+        if (!imageLightboxModal || imageLightboxModal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
             closeLightbox();
+        } else if (e.key === 'ArrowLeft') {
+            stepLightbox(-1);
+        } else if (e.key === 'ArrowRight') {
+            stepLightbox(1);
         }
     });
 
@@ -206,13 +306,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function categoryBadgeMeta(category) {
         switch (category) {
             case 'security':
-                return { label: 'Security', cls: 'bg-rose-500/15 text-rose-300 border-rose-400/40' };
+                return { label: 'Security', cls: 'badge-role-rose bg-rose-500/15 text-rose-300 border-rose-400/40' };
             case 'mod_queue':
-                return { label: 'Mod Queue', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/40' };
+                return { label: 'Mod Queue', cls: 'badge-role-indigo bg-indigo-500/15 text-indigo-300 border-indigo-400/40' };
             case 'social':
-                return { label: 'Social', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/40' };
+                return { label: 'Social', cls: 'badge-role-sky bg-sky-500/15 text-sky-300 border-sky-400/40' };
             default:
-                return { label: 'Community', cls: 'bg-[#D4B06A]/15 text-[#F0D79A] border-[#D4B06A]/40' };
+                return { label: 'Community', cls: 'bg-accent/15 text-accent border-accent/40' };
         }
     }
 
@@ -240,8 +340,8 @@ document.addEventListener('DOMContentLoaded', () => {
         for (const item of payload.items) {
             const link = document.createElement('a');
             link.href = item.open_url || '/notifications';
-            link.className = 'block p-2 rounded-lg nav-hover-gold transition-colors' +
-                (item.read ? '' : ' bg-[#060914] border border-[#D4B06A]/25');
+            link.className = 'block p-2.5 rounded-lg nav-hover-gold transition-colors' +
+                (item.read ? '' : ' bg-surface-alt border border-hairline/25');
 
             const topRow = document.createElement('div');
             topRow.className = 'flex items-center justify-between gap-2 mb-0.5';
@@ -252,12 +352,12 @@ document.addEventListener('DOMContentLoaded', () => {
             pill.textContent = meta.label;
 
             const timeWrap = document.createElement('span');
-            timeWrap.className = 'text-[10px] text-[#C7D2E0]/60 flex items-center gap-1';
+            timeWrap.className = 'font-mono text-[10px] text-ink-muted flex items-center gap-1';
             timeWrap.textContent = item.created_at_human || '';
 
             if (!item.read) {
                 const dot = document.createElement('span');
-                dot.className = 'w-1.5 h-1.5 rounded-full bg-[#F0D79A] inline-block';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-accent inline-block';
                 timeWrap.appendChild(dot);
             }
 
@@ -265,7 +365,7 @@ document.addEventListener('DOMContentLoaded', () => {
             topRow.appendChild(timeWrap);
 
             const titleEl = document.createElement('p');
-            titleEl.className = 'font-semibold text-[#FFFFFF] leading-snug';
+            titleEl.className = 'font-semibold text-ink-strong leading-snug';
             titleEl.textContent = item.title || 'Notification';
 
             link.appendChild(topRow);
@@ -273,7 +373,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (item.body) {
                 const bodyEl = document.createElement('p');
-                bodyEl.className = 'text-[#C7D2E0]/80 text-[11px] line-clamp-2 mt-0.5';
+                bodyEl.className = 'text-ink-muted text-[11px] line-clamp-2 mt-0.5';
                 bodyEl.textContent = item.body;
                 link.appendChild(bodyEl);
             }

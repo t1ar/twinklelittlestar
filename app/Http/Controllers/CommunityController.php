@@ -4,7 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Community;
 use App\Models\CommunityJoinRequest;
+use App\Models\Post;
+use App\Services\CommunityPresenceService;
 use App\Services\NotificationService;
+use App\Services\RecentActivityService;
+use App\Services\VoteService;
+use App\Support\FeedViewPreference;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -52,9 +57,11 @@ class CommunityController extends Controller
         return redirect()->route('communities.show', $community);
     }
 
-    public function show(Community $community)
+    public function show(Request $request, Community $community, RecentActivityService $recentActivity, CommunityPresenceService $presence, VoteService $votes)
     {
         $user = auth()->user();
+        $viewMode = FeedViewPreference::resolve($request);
+        $community->loadCount(['members', 'posts']);
         $isMember = $community->isMember($user);
         $isCreator = $community->isCreator($user);
         $isAdmin = $community->isAdmin($user);
@@ -63,20 +70,27 @@ class CommunityController extends Controller
         $canViewContent = $community->canViewContent($user);
         $canManage = $community->hasAnyModPermission($user);
         $canCreatePost = $community->canCreatePost($user);
+        $canVote = $community->canVote($user);
 
         $joinRequest = null;
         $posts = null;
         $myUnapprovedPosts = collect();
         $badgesByUser = [];
+        $postVotes = [];
 
         if (! $canViewContent) {
             if ($user !== null) {
                 $joinRequest = $community->joinRequests()->where('user_id', $user->id)->first();
             }
+            $onlineCount = $presence->onlineCount($community);
         } else {
+            $recentActivity->recordCommunity($request, $community);
+            $onlineCount = $presence->touch($request, $community);
+
             $posts = $community->posts()
                 ->approved()
                 ->with(['user', 'images'])
+                ->withCount('comments')
                 ->latest()
                 ->paginate(15);
 
@@ -91,6 +105,11 @@ class CommunityController extends Controller
             $badgesByUser = $community->roleBadgesForUsers(
                 $posts->getCollection()->pluck('user_id')->all()
             );
+            $postVotes = $votes->userVotesFor(
+                $user,
+                Post::class,
+                $posts->getCollection()->pluck('id')->all()
+            );
         }
 
         return view('communities.show', compact(
@@ -104,9 +123,13 @@ class CommunityController extends Controller
             'canViewContent',
             'canManage',
             'canCreatePost',
+            'canVote',
             'joinRequest',
             'myUnapprovedPosts',
             'badgesByUser',
+            'postVotes',
+            'onlineCount',
+            'viewMode',
         ));
     }
 

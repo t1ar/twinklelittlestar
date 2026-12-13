@@ -2,25 +2,33 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Community;
 use App\Models\Post;
+use App\Services\RecentActivityService;
+use App\Services\VoteService;
+use App\Support\FeedViewPreference;
+use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    public function index()
+    public function index(Request $request, RecentActivityService $recentActivity, VoteService $votes)
     {
         $user = auth()->user();
+        $viewMode = FeedViewPreference::resolve($request);
 
         $postsQuery = Post::query()
             ->approved()
             ->with(['user', 'community', 'images'])
+            ->withCount('comments')
             ->latest();
+
+        $bannedCommunityIds = [];
 
         if ($user === null) {
             $postsQuery->whereHas('community', fn ($q) => $q->where('visibility', 'public'));
         } else {
             $joinedIds = $user->communities()->pluck('communities.id');
             $bannedIds = $user->communityBans()->active()->pluck('community_id');
+            $bannedCommunityIds = $bannedIds->flip()->all();
 
             $postsQuery->whereHas('community', function ($q) use ($joinedIds, $bannedIds) {
                 $q->where(function ($inner) use ($joinedIds, $bannedIds) {
@@ -41,13 +49,9 @@ class HomeController extends Controller
 
         $posts = $postsQuery->paginate(15);
 
-        $popularCommunities = Community::where('visibility', 'public')
-            ->withCount(['members', 'posts'])
-            ->orderByDesc('posts_count')
-            ->orderByDesc('members_count')
-            ->take(6)
-            ->get();
+        $recentPosts = $recentActivity->recentPosts($user, 5);
+        $postVotes = $votes->userVotesFor($user, Post::class, $posts->getCollection()->pluck('id')->all());
 
-        return view('home', compact('posts', 'popularCommunities'));
+        return view('home', compact('posts', 'recentPosts', 'postVotes', 'bannedCommunityIds', 'viewMode'));
     }
 }

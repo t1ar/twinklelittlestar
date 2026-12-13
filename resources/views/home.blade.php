@@ -1,84 +1,22 @@
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-[#FFFFFF] leading-tight">
-                {{ __('Home') }}
-            </h2>
+<x-app-layout active="home">
+    <div class="py-6 sm:py-8 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-[1fr_270px] xl:grid-cols-[1fr_300px] gap-6">
+        <div class="space-y-4 min-w-0">
+            <!-- Stitch Feed Toolbar -->
+            <x-feed-toolbar :view-mode="$viewMode" :show-mobile-create-community="true" />
 
-            <div class="flex items-center gap-2">
-                <a href="{{ route('communities.index') }}"
-                   class="px-4 py-2 bg-[#060914] border border-[#D4B06A]/35 text-[#F0D79A] text-sm font-medium rounded-lg nav-hover-gold transition-colors">
-                    Communities
-                </a>
-
-                @auth
-                    <a href="{{ route('communities.create') }}"
-                       class="px-4 py-2 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] text-sm font-bold rounded-lg btn-glow transition-all">
-                        Create community
-                    </a>
-                @else
-                    <a href="{{ route('login') }}"
-                       class="px-4 py-2 bg-[#060914] border border-[#D4B06A]/35 text-[#F0D79A] text-sm font-medium rounded-lg nav-hover-gold transition-colors">
-                        Log in
-                    </a>
-                    <a href="{{ route('register') }}"
-                       class="px-4 py-2 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] text-sm font-bold rounded-lg btn-glow transition-all">
-                        Register
-                    </a>
-                @endauth
-            </div>
-        </div>
-    </x-slot>
-
-    <div class="py-8 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 space-y-4">
             @forelse ($posts as $post)
-                <article class="panel-elevated rounded-xl p-5 border border-[#D4B06A]/15 hover:border-[#D4B06A]/40 transition">
-                    <div class="flex items-start justify-between gap-4">
-                        <div class="min-w-0 flex-1">
-                            <div class="text-xs text-[#C7D2E0]/75 mb-1.5 flex flex-wrap items-center gap-1.5">
-                                <a href="{{ route('communities.show', $post->community) }}"
-                                   class="px-2.5 py-0.5 rounded-full bg-[#060914] text-[#F0D79A] font-medium nav-hover-gold">
-                                    t/{{ $post->community->name }}
-                                </a>
-                                <span>·</span>
-                                <span>by {{ $post->user->name }}</span>
-                                <span>·</span>
-                                <span>{{ $post->created_at->diffForHumans() }}</span>
-                            </div>
-
-                            <a href="{{ route('posts.show', $post) }}" class="block group">
-                                <h3 class="font-semibold text-[#FFFFFF] text-lg group-hover:text-[#F0D79A] transition-colors">
-                                    {{ $post->title }}
-                                </h3>
-                                @if ($post->body)
-                                    <p class="mt-1.5 text-sm text-[#C7D2E0] leading-relaxed">
-                                        {{ \Illuminate\Support\Str::limit($post->body, 180) }}
-                                    </p>
-                                @endif
-                            </a>
-                        </div>
-
-                        @if ($post->images->isNotEmpty())
-                            @php($firstImage = $post->images->first())
-                            <a href="{{ route('posts.show', $post) }}"
-                               class="relative shrink-0 w-24 h-20 overflow-hidden rounded-lg bg-[#060914] border border-[#D4B06A]/20">
-                                <img src="{{ $firstImage->thumb_url }}"
-                                     alt="{{ $post->title }}"
-                                     loading="lazy"
-                                     class="w-full h-full object-cover" />
-                                @if ($post->images->count() > 1)
-                                    <span class="absolute bottom-1 right-1 px-1.5 py-0.5 text-xs font-bold rounded bg-[#060914]/90 text-[#F0D79A] border border-[#D4B06A]/35">
-                                        +{{ $post->images->count() - 1 }}
-                                    </span>
-                                @endif
-                            </a>
-                        @endif
-                    </div>
-                </article>
+                <x-post-card
+                    :post="$post"
+                    :view-mode="$viewMode"
+                    :user-vote="$postVotes[$post->id] ?? 0"
+                    :can-vote="auth()->check() && ! isset($bannedCommunityIds[$post->community_id])"
+                    :show-community="true" />
             @empty
-                <div class="panel-elevated rounded-xl p-8 border border-[#D4B06A]/15 text-center text-[#C7D2E0]">
-                    No posts yet. Join or create a community to start posting!
+                <div class="panel-elevated rounded-xl p-10 border border-hairline/20 text-center space-y-3">
+                    <svg class="w-8 h-8 text-accent mx-auto opacity-80" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/>
+                    </svg>
+                    <p class="text-sm text-ink">No posts yet. Join or create a community to start posting!</p>
                 </div>
             @endforelse
 
@@ -87,44 +25,56 @@
             </div>
         </div>
 
-        <aside class="space-y-4">
-            <div class="panel-elevated rounded-xl p-5 border border-[#D4B06A]/15 space-y-3">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-semibold text-[#FFFFFF]">Popular Communities</h3>
-                    <a href="{{ route('communities.index') }}" class="text-xs text-[#F0D79A] hover:underline">
-                        All communities
-                    </a>
+        <aside class="lg:sticky lg:top-20 self-start space-y-4">
+            <div class="panel-elevated rounded-xl p-5 border border-hairline/20 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-semibold text-ink-strong">Recent Posts</h3>
+                    @if ($recentPosts->isNotEmpty())
+                        <form method="POST" action="{{ route('recent.posts.clear') }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="text-xs font-medium text-accent hover:underline cursor-pointer">
+                                Clear
+                            </button>
+                        </form>
+                    @endif
                 </div>
 
-                @forelse ($popularCommunities as $community)
-                    <a href="{{ route('communities.show', $community) }}"
-                       class="block p-2.5 -mx-2.5 rounded-lg nav-hover-gold transition-colors">
-                        <div class="font-medium text-sm text-[#FFFFFF]">t/{{ $community->name }}</div>
-                        <div class="text-xs text-[#C7D2E0]/75">
-                            {{ $community->members_count }} members · {{ $community->posts_count }} posts
+                @forelse ($recentPosts as $recentPost)
+                    <a href="{{ route('posts.show', $recentPost) }}"
+                       class="flex items-start justify-between gap-3 p-2.5 -mx-2.5 rounded-lg nav-hover-gold transition-colors group">
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="text-[11px] text-ink-muted flex items-center gap-1.5 truncate">
+                                <span class="text-accent font-medium truncate">t/{{ $recentPost->community->name }}</span>
+                                <span>·</span>
+                                <span class="font-mono tabular-nums shrink-0">{{ $recentPost->created_at->diffForHumans(short: true) }}</span>
+                            </div>
+                            <div class="font-medium text-xs text-ink-strong leading-snug line-clamp-2 group-hover:text-accent transition-colors">
+                                {{ $recentPost->title }}
+                            </div>
+                            <div class="font-mono text-[10px] text-ink-muted tabular-nums">
+                                {{ $recentPost->score ?? 0 }} pts · {{ $recentPost->comments_count }} comments
+                            </div>
                         </div>
+
+                        @if ($recentPost->images->isNotEmpty())
+                            @php($recentThumb = $recentPost->images->first())
+                            <div class="shrink-0 w-14 h-12 overflow-hidden rounded-md bg-surface-alt border border-hairline/20">
+                                <img src="{{ $recentThumb->thumb_url }}"
+                                     alt="{{ $recentPost->title }}"
+                                     loading="lazy"
+                                     class="w-full h-full object-cover" />
+                            </div>
+                        @endif
                     </a>
                 @empty
-                    <p class="text-sm text-[#C7D2E0]/75">No communities yet.</p>
+                    <div class="py-6 text-center space-y-2">
+                        <svg class="w-6 h-6 text-accent/70 mx-auto" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/>
+                        </svg>
+                        <p class="text-xs text-ink-muted">Posts you view will appear here.</p>
+                    </div>
                 @endforelse
-
-                <div class="pt-3 border-t border-[#D4B06A]/15 flex flex-wrap gap-2">
-                    @auth
-                        <a href="{{ route('communities.create') }}"
-                           class="w-full text-center px-4 py-2 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] text-sm font-bold rounded-lg btn-glow transition-all">
-                            Create community
-                        </a>
-                    @else
-                        <a href="{{ route('login') }}"
-                           class="flex-1 text-center px-3 py-2 bg-[#060914] border border-[#D4B06A]/35 text-[#F0D79A] text-sm font-medium rounded-lg nav-hover-gold transition-colors">
-                            Log in
-                        </a>
-                        <a href="{{ route('register') }}"
-                           class="flex-1 text-center px-3 py-2 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] text-sm font-bold rounded-lg btn-glow transition-all">
-                            Register
-                        </a>
-                    @endauth
-                </div>
             </div>
         </aside>
     </div>

@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\Community;
+use App\Services\RecentActivityService;
 use App\Support\DevMailbox;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -35,11 +37,30 @@ class AppServiceProvider extends ServiceProvider
 
         View::composer('components.twinkle-shell', function ($view): void {
             $user = auth()->user();
+            $recentActivity = app(RecentActivityService::class);
+
+            $sidebarJoinedCommunities = $user !== null
+                ? $user->communities()
+                    ->orderBy('communities.name')
+                    ->get(['communities.id', 'communities.name', 'communities.slug', 'communities.visibility'])
+                : collect();
+
+            $sidebarRecentCommunities = $recentActivity->recentCommunities($user, 5);
+
+            $sidebarPopularCommunities = Community::where('visibility', 'public')
+                ->withCount(['members', 'posts'])
+                ->orderByDesc('posts_count')
+                ->orderByDesc('members_count')
+                ->take(6)
+                ->get();
 
             if ($user === null) {
                 $view->with([
                     'navUnreadCount' => 0,
                     'navNotifications' => collect(),
+                    'sidebarJoinedCommunities' => $sidebarJoinedCommunities,
+                    'sidebarRecentCommunities' => $sidebarRecentCommunities,
+                    'sidebarPopularCommunities' => $sidebarPopularCommunities,
                 ]);
 
                 return;
@@ -48,6 +69,9 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'navUnreadCount' => $user->unreadNotifications()->count(),
                 'navNotifications' => $user->notifications()->latest()->take(8)->get(),
+                'sidebarJoinedCommunities' => $sidebarJoinedCommunities,
+                'sidebarRecentCommunities' => $sidebarRecentCommunities,
+                'sidebarPopularCommunities' => $sidebarPopularCommunities,
             ]);
         });
 

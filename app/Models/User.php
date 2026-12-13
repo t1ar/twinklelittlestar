@@ -16,6 +16,7 @@ class User extends Authenticatable
 {
     public function posts()       { return $this->hasMany(Post::class); }
     public function comments()    { return $this->hasMany(Comment::class); }
+    public function votes()       { return $this->hasMany(Vote::class); }
     public function communities() { return $this->belongsToMany(Community::class)->withPivot('role')->withTimestamps(); }
     public function communityRoles() { return $this->belongsToMany(CommunityRole::class, 'community_role_user')->withTimestamps(); }
     public function communityBans()  { return $this->hasMany(CommunityBan::class); }

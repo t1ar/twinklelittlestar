@@ -1,208 +1,211 @@
-<?php
-    $user = auth()->user();
-    $rawUsername = $user->username ?? ($user->name ?? 'Username');
-    $cleanUsername = ltrim((string) $rawUsername, '@');
-    $displayName = $user->name ?? 'Name';
-    $userBio = $user->bio ?? '';
-    $followersCount = method_exists($user, 'followers') ? $user->followers()->count() : 0;
-    $followingCount = method_exists($user, 'following') ? $user->following()->count() : 0;
-    $userPosts = $posts ?? (method_exists($user, 'posts') ? $user->posts()->latest()->get() : collect());
-    $avatarUrl = !empty($user?->avatar) ? asset('storage/' . $user->avatar) : asset('img/kapten.png');
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $displayName }} (@{{ $cleanUsername }}) — Twinkle</title>
-    <script>
-        if (localStorage.getItem('theme') === 'light') {
-            document.documentElement.classList.add('light-theme');
-        }
-    </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Borel&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet">
-    @vite(['resources/css/app.css', 'resources/css/anu.css', 'resources/js/shell.js', 'resources/js/profile.js'])
-</head>
-<body class="bg-[#060914] text-[#C7D2E0]">
-    <x-twinkle-shell active="profile">
-        <!-- HEADER PROFIL (Shadow bersih tanpa outline) -->
-        <section class="w-full bg-[#0A0D19] shadow-[0_12px_34px_rgba(0,0,0,0.75)] px-4 sm:px-8 pt-8 pb-0">
-            <div class="max-w-xl mx-auto">
-                <div class="flex sm:flex-row items-center gap-6">
-                    <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-[#060914] shadow-[0_8px_24px_rgba(0,0,0,0.8)] shrink-0">
-                        <img id="profilePageAvatar" src="{{ $avatarUrl }}" alt="{{ $displayName }}"
-                            onerror="this.src='{{ asset('img/kapten.png') }}';"
-                            class="w-full h-full object-cover">
-                    </div>
+@php
+    $cleanUsername = ltrim((string) ($user->username ?? $user->name), '@');
+    $initials = strtoupper(substr(trim($user->name), 0, 1) ?: 'T');
+    $avatarUrl = !empty($user->avatar) ? asset('storage/' . $user->avatar) : null;
+    $userPosts = $user->posts()->with('community')->latest()->get();
+@endphp
 
-                    <div class="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
-                        <h1 id="profilePageName" class="text-2xl sm:text-3xl font-bold text-[#FFFFFF] tracking-tight truncate">
-                            {{ $displayName }}
-                        </h1>
-                        <p id="profilePageUsername" class="text-sm text-[#C7D2E0]">
-                            {{ '@' . $cleanUsername }}
-                        </p>
-
-                        <div class="flex items-center justify-center sm:justify-start gap-6 pt-2 text-xs sm:text-sm">
-                            <div>
-                                <span class="font-bold text-[#FFFFFF]">{{ $followersCount }}</span>
-                                <span class="text-[#C7D2E0] ml-1">Followers</span>
-                            </div>
-                            <div>
-                                <span class="font-bold text-[#FFFFFF]">{{ $followingCount }}</span>
-                                <span class="text-[#C7D2E0] ml-1">Following</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <p id="profilePageBio" class="mt-5 text-xs sm:text-sm text-[#C7D2E0] leading-relaxed max-w-2xl">
-                    {{ $userBio ?: 'Bio' }}
-                </p>
-
-                <div class="mt-5">
-                    <button type="button" id="openEditProfileModalBtn"
-                        class="w-full max-w-[600px] py-2.5 rounded-lg bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] font-bold text-xs sm:text-sm btn-glow transition-all cursor-pointer">
-                        Edit Profile
-                    </button>
-                </div>
-
-                <div class="mt-6 grid grid-cols-2 text-center text-xs sm:text-sm font-semibold">
-                    <button type="button" data-profile-tab="posts"
-                        class="profile-tab py-3 border-b-2 border-[#F0D79A] text-[#FFFFFF] transition-colors cursor-pointer">
-                        Posts
-                    </button>
-                    <button type="button" data-profile-tab="reposts"
-                        class="profile-tab py-3 border-b-2 border-transparent text-[#C7D2E0]/70 hover:text-[#F0D79A] transition-colors cursor-pointer">
-                        Reposts
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- KONTEN TAB POSTS & REPOSTS -->
-        <section class="max-w-3xl mx-auto px-4 sm:px-8 py-6">
-            <div id="profilePostsPanel" class="space-y-4">
-                @forelse ($userPosts as $post)
-                    <article class="panel-elevated rounded-xl p-5 space-y-3 relative">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <img src="{{ $avatarUrl }}" alt="{{ $displayName }}" class="w-10 h-10 rounded-full object-cover shrink-0">
-                                <div class="min-w-0">
-                                    <p class="text-sm font-bold text-[#FFFFFF] truncate">{{ $displayName }}</p>
-                                    @if (!empty($post->community))
-                                        <p class="text-[11px] text-[#D4B06A]">t/{{ $post->community->name }}</p>
-                                    @endif
-                                </div>
-                            </div>
-
-                            <div class="flex items-center gap-2 shrink-0">
-                                <span class="text-xs text-[#C7D2E0]/70">{{ $post->created_at?->diffForHumans(null, true, true) ?? 'now' }}</span>
-                                <div class="relative">
-                                    <button type="button" class="profile-post-more p-1 rounded-full text-[#C7D2E0] hover:text-[#F0D79A] nav-hover-gold cursor-pointer" aria-label="Post options">
-                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                                            <circle cx="12" cy="5" r="1.8"/>
-                                            <circle cx="12" cy="12" r="1.8"/>
-                                            <circle cx="12" cy="19" r="1.8"/>
-                                        </svg>
-                                    </button>
-                                    <div class="profile-post-menu hidden absolute right-0 mt-1 w-32 rounded-lg bg-[#0A0D19] shadow-[0_12px_30px_rgba(0,0,0,0.85)] py-1 z-30 text-xs overflow-hidden">
-                                        <button type="button" class="edit-post-demo w-full text-left px-3.5 py-2 text-[#FFFFFF] nav-hover-gold cursor-pointer">
-                                            Edit
-                                        </button>
-                                        <form method="POST" action="{{ route('posts.destroy', $post) }}" onsubmit="return confirm('Hapus postingan ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="w-full text-left px-3.5 py-2 text-red-400 hover:bg-red-500/15 cursor-pointer">
-                                                Delete
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        @if (!empty($post->title))
-                            <h2 class="text-sm sm:text-base font-semibold text-[#FFFFFF]">{{ $post->title }}</h2>
-                        @endif
-
-                        @if (!empty($post->body))
-                            <p class="text-xs sm:text-sm text-[#C7D2E0] leading-relaxed whitespace-pre-line">{{ $post->body }}</p>
-                        @endif
-
-                        @if (!empty($post->image))
-                            <img src="{{ asset('storage/' . $post->image) }}" alt="Post media" class="w-full max-h-80 object-cover rounded-lg">
-                        @endif
-                    </article>
-                @empty
-                    <div class="panel-elevated rounded-xl min-h-[260px] flex items-center justify-center p-8 max-w-[600px] mx-auto px-3 sm:px-0 py-6 space-y-4">
-                        <p class="text-sm text-[#C7D2E0]/55">No post here yet...</p>
-                    </div>
-                @endforelse
+<x-app-layout active="profile">
+    <div class="py-6 sm:py-8 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6">
+        <div class="space-y-6 min-w-0">
+            <div>
+                <h1 class="text-2xl font-bold text-ink-strong tracking-tight">Profile</h1>
+                <p class="text-xs text-ink-muted mt-0.5">Manage your account details, password, and posts.</p>
             </div>
 
-            <div id="profileRepostsPanel" class="hidden">
-                <div class="panel-elevated rounded-xl min-h-[260px] flex items-center justify-center p-8 max-w-[600px] mx-auto px-3 sm:px-0 py-6 space-y-4">
-                    <p class="text-sm text-[#C7D2E0]/55">No repost here yet...</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- MODAL EDIT PROFILE (Tanpa outline, pakai shadow) -->
-        <div id="editProfileModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-[#060914]/85 px-4">
-            <div class="w-full max-w-md panel-elevated rounded-xl p-6 space-y-4">
-                <div class="flex items-center justify-between border-b border-[#D4B06A]/30 pb-3">
-                    <h3 class="text-base font-bold text-[#FFFFFF]">Edit Profile</h3>
-                    <button type="button" id="closeEditProfileModalBtn" class="text-[#C7D2E0] hover:text-[#F0D79A] text-xl leading-none cursor-pointer">&times;</button>
+            <!-- Profile Information -->
+            <section class="panel-elevated rounded-xl border border-hairline/20 p-5 sm:p-6 space-y-4">
+                <div>
+                    <h2 class="text-base font-semibold text-ink-strong">Profile Information</h2>
+                    <p class="text-xs text-ink-muted mt-0.5">Update your display name and email address.</p>
                 </div>
 
-                <form id="profileModalForm" class="space-y-3.5">
-                    <div class="flex items-center gap-4">
-                        <img id="modalAvatarPreview" src="{{ $avatarUrl }}" alt="Preview" class="w-16 h-16 rounded-full object-cover shadow-md">
-                        <div>
-                            <label for="modalAvatarInput" class="inline-block px-3 py-1.5 rounded-md text-xs font-semibold bg-[#060914] text-[#F0D79A] nav-hover-gold cursor-pointer">
-                                Change Photo
-                            </label>
-                            <input type="file" id="modalAvatarInput" accept="image/*" class="hidden">
-                        </div>
+                @if (session('status') === 'profile-updated')
+                    <div class="rounded-lg bg-accent/15 border border-accent/40 px-4 py-2.5 text-xs text-accent">
+                        Profile updated.
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('profile.update') }}" class="space-y-4">
+                    @csrf
+                    @method('PATCH')
+
+                    <div>
+                        <label for="name" class="block text-xs font-medium text-ink-strong mb-1.5">Name</label>
+                        <input id="name" name="name" type="text" value="{{ old('name', $user->name) }}" required autofocus autocomplete="name"
+                               class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
+                        <x-input-error :messages="$errors->get('name')" class="mt-1.5" />
                     </div>
 
                     <div>
-                        <label for="modalDisplayName" class="block text-xs font-medium text-[#C7D2E0] mb-1">Name</label>
-                        <input type="text" id="modalDisplayName" value="{{ $displayName }}"
-                            class="w-full bg-[#060914] border-b border-[#D4B06A]/60 focus:border-[#F0D79A] text-[#FFFFFF] text-sm px-3 py-1.5 focus:outline-none">
+                        <label for="email" class="block text-xs font-medium text-ink-strong mb-1.5">Email</label>
+                        <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" required autocomplete="username"
+                               class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
+                        <x-input-error :messages="$errors->get('email')" class="mt-1.5" />
                     </div>
 
-                    <div>
-                        <label for="modalUsername" class="block text-xs font-medium text-[#C7D2E0] mb-1">Username</label>
-                        <input type="text" id="modalUsername" value="{{ $cleanUsername }}"
-                            class="w-full bg-[#060914] border-b border-[#D4B06A]/60 focus:border-[#F0D79A] text-[#FFFFFF] text-sm px-3 py-1.5 focus:outline-none">
-                    </div>
-
-                    <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label for="modalBio" class="block text-xs font-medium text-[#C7D2E0]">Bio</label>
-                            <span id="bioCharCount" class="text-[11px] text-[#C7D2E0]/60">0 / 150</span>
-                        </div>
-                        <textarea id="modalBio" rows="3" maxlength="150" placeholder="Tell other stars about yourself..."
-                            class="w-full bg-[#060914] border-b border-[#D4B06A]/60 focus:border-[#F0D79A] text-[#FFFFFF] text-sm px-3 py-1.5 focus:outline-none resize-none">{{ $userBio }}</textarea>
-                    </div>
-
-                    <div class="pt-2 flex items-center justify-end gap-2.5">
-                        <button type="button" id="cancelEditProfileModalBtn"
-                            class="px-4 py-1.5 rounded-md text-xs font-medium text-[#C7D2E0] bg-[#060914] hover:text-[#FFFFFF] cursor-pointer">
-                            Cancel
-                        </button>
+                    <div class="flex justify-end">
                         <button type="submit"
-                            class="px-5 py-1.5 rounded-md text-xs font-bold bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] btn-glow cursor-pointer">
-                            Save
+                                class="px-5 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold rounded-lg btn-glow cursor-pointer">
+                            Save Changes
                         </button>
                     </div>
                 </form>
-            </div>
+            </section>
+
+            <!-- Update Password -->
+            <section class="panel-elevated rounded-xl border border-hairline/20 p-5 sm:p-6 space-y-4">
+                <div>
+                    <h2 class="text-base font-semibold text-ink-strong">Update Password</h2>
+                    <p class="text-xs text-ink-muted mt-0.5">Use a strong, unique password to keep your account secure.</p>
+                </div>
+
+                @if (session('status') === 'password-updated')
+                    <div class="rounded-lg bg-accent/15 border border-accent/40 px-4 py-2.5 text-xs text-accent">
+                        Password updated.
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('password.update') }}" class="space-y-4">
+                    @csrf
+                    @method('PUT')
+
+                    <div>
+                        <label for="update_password_current_password" class="block text-xs font-medium text-ink-strong mb-1.5">Current Password</label>
+                        <input id="update_password_current_password" name="current_password" type="password" autocomplete="current-password"
+                               class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
+                        <x-input-error :messages="$errors->updatePassword->get('current_password')" class="mt-1.5" />
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="update_password_password" class="block text-xs font-medium text-ink-strong mb-1.5">New Password</label>
+                            <input id="update_password_password" name="password" type="password" autocomplete="new-password"
+                                   class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
+                            <x-input-error :messages="$errors->updatePassword->get('password')" class="mt-1.5" />
+                        </div>
+                        <div>
+                            <label for="update_password_password_confirmation" class="block text-xs font-medium text-ink-strong mb-1.5">Confirm Password</label>
+                            <input id="update_password_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password"
+                                   class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
+                            <x-input-error :messages="$errors->updatePassword->get('password_confirmation')" class="mt-1.5" />
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="submit"
+                                class="px-5 py-2 bg-surface-alt border border-hairline/25 text-accent text-xs font-semibold rounded-lg nav-hover-gold cursor-pointer">
+                            Update Password
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Your Posts -->
+            <section class="panel-elevated rounded-xl border border-hairline/20 p-5 sm:p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-ink-strong">Your Posts</h2>
+                    <span class="font-mono text-xs text-ink-muted tabular-nums">{{ $userPosts->count() }} total</span>
+                </div>
+
+                @forelse ($userPosts as $post)
+                    <div class="p-4 rounded-xl bg-surface-alt border border-hairline/20 flex items-start justify-between gap-4">
+                        <div class="min-w-0">
+                            @if ($post->community)
+                                <a href="{{ route('communities.show', $post->community) }}" class="text-[11px] font-medium text-accent hover:underline">
+                                    t/{{ $post->community->name }}
+                                </a>
+                            @endif
+                            <a href="{{ route('posts.show', $post) }}" class="block font-semibold text-sm text-ink-strong hover:text-accent transition-colors mt-0.5">
+                                {{ $post->title }}
+                            </a>
+                            <p class="font-mono text-[11px] text-ink-muted mt-1 tabular-nums">
+                                {{ $post->created_at?->diffForHumans() }}
+                            </p>
+                        </div>
+
+                        <form method="POST" action="{{ route('posts.destroy', $post) }}" onsubmit="return confirm('Delete this post?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="text-xs font-medium text-danger hover:underline cursor-pointer shrink-0">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                @empty
+                    <p class="text-sm text-ink-muted">You haven't created any posts yet.</p>
+                @endforelse
+            </section>
+
+            <!-- Delete Account -->
+            <section class="panel-elevated rounded-xl border border-danger/35 p-5 sm:p-6 space-y-4">
+                <div>
+                    <h2 class="text-base font-semibold text-danger">Delete Account</h2>
+                    <p class="text-xs text-ink-muted mt-0.5">
+                        Once your account is deleted, all of your posts, comments, and data will be permanently removed.
+                    </p>
+                </div>
+
+                <form method="POST" action="{{ route('profile.destroy') }}" class="space-y-3">
+                    @csrf
+                    @method('DELETE')
+
+                    <div>
+                        <label for="delete_account_password" class="block text-xs font-medium text-ink-strong mb-1.5">Password</label>
+                        <input id="delete_account_password" name="password" type="password" placeholder="Enter your password to confirm"
+                               class="w-full bg-surface-alt border border-danger/35 focus:border-danger text-ink-strong placeholder-ink-muted text-sm px-3 py-2 rounded-lg focus:outline-none" />
+                        <x-input-error :messages="$errors->userDeletion->get('password')" class="mt-1.5" />
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="submit"
+                                class="px-5 py-2 bg-danger/15 hover:bg-danger/25 text-danger border border-danger/40 text-xs font-semibold rounded-lg cursor-pointer">
+                            Delete Account
+                        </button>
+                    </div>
+                </form>
+            </section>
         </div>
-    </x-twinkle-shell>
-</body>
-</html>
+
+        <!-- Sticky Right Identity Rail -->
+        <aside class="lg:sticky lg:top-20 self-start space-y-4">
+            <div class="panel-elevated rounded-xl border border-hairline/20 p-5 space-y-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-full overflow-hidden bg-accent/15 border border-accent/40 flex items-center justify-center text-accent font-bold text-lg shrink-0">
+                        @if ($avatarUrl)
+                            <img src="{{ $avatarUrl }}" alt="{{ $user->name }}" class="w-full h-full object-cover">
+                        @else
+                            <span>{{ $initials }}</span>
+                        @endif
+                    </div>
+                    <div class="min-w-0">
+                        <p class="font-semibold text-ink-strong truncate">{{ $user->name }}</p>
+                        <p class="font-mono text-xs text-ink-muted truncate">{{ '@' . $cleanUsername }}</p>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-hairline/15 space-y-2 text-xs text-ink-muted">
+                    <div class="flex items-center justify-between">
+                        <span>Posts</span>
+                        <span class="font-mono font-semibold text-ink-strong tabular-nums">{{ $userPosts->count() }}</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span>Member since</span>
+                        <span class="font-mono text-ink-strong">{{ $user->created_at?->format('M Y') }}</span>
+                    </div>
+                </div>
+
+                <div class="pt-2 space-y-2">
+                    <a href="{{ route('notifications.index') }}#preferences"
+                       class="block w-full text-center px-4 py-2 rounded-lg bg-surface-alt border border-hairline/25 text-accent text-xs font-semibold nav-hover-gold transition-colors">
+                        Notification Preferences
+                    </a>
+                    <a href="{{ route('settings') }}"
+                       class="block w-full text-center px-4 py-2 rounded-lg bg-surface-alt border border-hairline/20 text-ink text-xs font-medium nav-hover-gold transition-colors">
+                        Display Settings
+                    </a>
+                </div>
+            </div>
+        </aside>
+    </div>
+</x-app-layout>

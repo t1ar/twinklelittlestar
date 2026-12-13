@@ -8,6 +8,8 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RecentActivityController;
+use App\Http\Controllers\VoteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -24,6 +26,10 @@ Route::view('/tnc', 'auth.tnc')->name('tnc');
 
 // Communities (public)
 Route::get('/communities', [CommunityController::class, 'index'])->name('communities.index');
+
+// Recent activity session clear (public so guests can clear too)
+Route::delete('/recent/communities', [RecentActivityController::class, 'clearCommunities'])->name('recent.communities.clear');
+Route::delete('/recent/posts', [RecentActivityController::class, 'clearPosts'])->name('recent.posts.clear');
 
 // Logged-in only
 Route::middleware('auth')->group(function () {
@@ -67,6 +73,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->name('comments.store');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
 
+    // Voting
+    Route::post('/posts/{post}/vote', [VoteController::class, 'votePost'])
+        ->middleware('throttle:60,1')
+        ->name('posts.vote');
+    Route::post('/comments/{comment}/vote', [VoteController::class, 'voteComment'])
+        ->middleware('throttle:60,1')
+        ->name('comments.vote');
+
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifications/summary', [NotificationController::class, 'summary'])
@@ -83,5 +97,6 @@ Route::middleware('auth')->group(function () {
 // Public pages (keep these after the routes above)
 Route::get('/t/{community}', [CommunityController::class, 'show'])->name('communities.show');
 Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
+Route::get('/posts/{post}/images', [PostController::class, 'images'])->name('posts.images');
 
 require __DIR__.'/auth.php';

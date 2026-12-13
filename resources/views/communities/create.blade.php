@@ -1,17 +1,20 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-[#FFFFFF] leading-tight">Create a community</h2>
-    </x-slot>
+<x-app-layout active="communities">
+    <div class="py-6 sm:py-8 max-w-xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div>
+            <a href="{{ route('communities.index') }}" class="text-xs font-medium text-accent hover:underline">
+                ← Back to Communities
+            </a>
+            <h1 class="font-bold text-2xl text-ink-strong tracking-tight mt-1">Create a community</h1>
+        </div>
 
-    <div class="py-8 max-w-xl mx-auto px-4 sm:px-6 lg:px-8">
         <form method="POST" action="{{ route('communities.store') }}"
-              class="panel-elevated p-6 rounded-xl border border-[#D4B06A]/20 space-y-4">
+              class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
             @csrf
 
             @if ($errors->any())
-                <div class="rounded-lg bg-red-950/60 border border-red-500/40 p-4 text-sm text-red-200">
-                    <p class="font-semibold text-red-100">Please fix the following errors:</p>
-                    <ul class="mt-1 list-disc list-inside space-y-0.5">
+                <div class="rounded-lg bg-danger/10 border border-danger/40 p-4 text-sm text-danger">
+                    <p class="font-semibold">Please fix the following errors:</p>
+                    <ul class="mt-1 list-disc list-inside space-y-0.5 text-ink">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach
@@ -20,23 +23,23 @@
             @endif
 
             <div>
-                <label for="name" class="block text-sm font-medium text-[#F0D79A]">Name</label>
+                <label for="name" class="block text-sm font-medium text-ink-strong">Name</label>
                 <input id="name" name="name" type="text" value="{{ old('name') }}" required autofocus
-                       class="block mt-1 w-full bg-[#060914] border border-[#D4B06A]/35 focus:border-[#F0D79A] focus:ring-[#F0D79A] text-[#FFFFFF] rounded-lg shadow-sm" />
+                       class="block mt-1 w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg shadow-sm text-sm" />
                 <x-input-error :messages="$errors->get('name')" class="mt-2" />
             </div>
 
             <div>
-                <label for="description" class="block text-sm font-medium text-[#F0D79A]">Description</label>
+                <label for="description" class="block text-sm font-medium text-ink-strong">Description</label>
                 <textarea id="description" name="description" rows="4"
-                          class="block mt-1 w-full bg-[#060914] border border-[#D4B06A]/35 focus:border-[#F0D79A] focus:ring-[#F0D79A] text-[#FFFFFF] rounded-lg shadow-sm">{{ old('description') }}</textarea>
+                          class="block mt-1 w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg shadow-sm text-sm">{{ old('description') }}</textarea>
                 <x-input-error :messages="$errors->get('description')" class="mt-2" />
             </div>
 
             <div>
-                <label for="visibility" class="block text-sm font-medium text-[#F0D79A]">Visibility</label>
+                <label for="visibility" class="block text-sm font-medium text-ink-strong">Visibility</label>
                 <select id="visibility" name="visibility"
-                        class="block mt-1 w-full bg-[#060914] border border-[#D4B06A]/35 focus:border-[#F0D79A] focus:ring-[#F0D79A] text-[#FFFFFF] rounded-lg shadow-sm">
+                        class="block mt-1 w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg shadow-sm text-sm">
                     <option value="public" @selected(old('visibility', 'public') === 'public')>
                         Public — visible on homepage &amp; anyone logged in can post/comment
                     </option>
@@ -47,22 +50,28 @@
                 <x-input-error :messages="$errors->get('visibility')" class="mt-2" />
             </div>
 
-            <label class="flex items-start gap-2.5 text-sm text-[#C7D2E0] cursor-pointer">
+            <label class="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
                 <input type="checkbox" name="require_post_approval" value="1"
                        @checked(old('require_post_approval'))
-                       class="mt-0.5 rounded bg-[#060914] border-[#D4B06A]/45 text-[#D4B06A] focus:ring-[#F0D79A]" />
+                       class="mt-0.5 rounded bg-surface-alt border-hairline/35 text-accent focus:ring-accent" />
                 <span>
-                    <span class="font-medium text-[#FFFFFF]">Require post approval (approve-first)</span>
-                    <span class="block text-xs text-[#C7D2E0]/75">
+                    <span class="font-medium text-ink-strong">Require post approval (approve-first)</span>
+                    <span class="block text-xs text-ink-muted">
                         Regular members' posts stay pending until an Admin or moderator with approval permission approves them.
                     </span>
                 </span>
             </label>
 
-            <button type="submit"
-                    class="px-5 py-2 bg-[#D4B06A] hover:bg-[#F0D79A] text-[#764E00] text-sm font-bold rounded-lg btn-glow transition-all cursor-pointer">
-                Create
-            </button>
+            <div class="pt-2 border-t border-hairline/15 flex justify-end gap-3">
+                <a href="{{ route('communities.index') }}"
+                   class="px-4 py-2 rounded-lg text-sm font-medium text-ink border border-hairline/25 nav-hover-gold transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="px-5 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-sm font-bold rounded-lg btn-glow cursor-pointer">
+                    Create
+                </button>
+            </div>
         </form>
     </div>
 </x-app-layout>
