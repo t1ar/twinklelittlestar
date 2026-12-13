@@ -9,7 +9,7 @@
     $cleanUsername = ltrim((string) $rawUsername, '@');
     $displayName = $user->name ?? 'User';
     $initials = strtoupper(substr(trim($displayName), 0, 1) ?: 'T');
-    $avatarUrl = !empty($user?->avatar) ? asset('storage/' . $user->avatar) : null;
+    $avatarUrl = $user?->avatar_url;
 @endphp
 
 <div class="min-h-[100dvh] w-full bg-canvas text-ink relative flex flex-col">
@@ -60,19 +60,8 @@
                 </div>
             </div>
 
-            <!-- Right Actions: Theme Toggle, Create, Notifications, Profile -->
+            <!-- Right Actions: Create, Notifications, Profile -->
             <div class="flex items-center gap-2 shrink-0">
-                <button type="button" id="topbarThemeToggle" aria-label="Toggle dark or light mode" title="Toggle Dark / Light mode"
-                    class="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg bg-surface-alt border border-hairline/20 text-accent nav-hover-gold transition-colors cursor-pointer">
-                    <svg id="topbarThemeMoon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
-                    </svg>
-                    <svg id="topbarThemeSun" class="hidden w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="4"/>
-                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
-                    </svg>
-                </button>
-
                 @auth
                     <a href="{{ route('communities.create') }}"
                        class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold btn-glow">
@@ -169,7 +158,7 @@
                         </button>
 
                         <div id="profileDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-56 rounded-xl py-1.5 z-50 text-xs border border-hairline/25 overflow-hidden">
-                            <a href="{{ route('profile.edit') }}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-ink-strong nav-hover-gold">
+                            <a href="{{ route('users.show', $user) }}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-ink-strong nav-hover-gold">
                                 <span class="w-7 h-7 rounded-full overflow-hidden bg-accent/15 border border-accent/40 flex items-center justify-center text-accent font-bold text-[11px] shrink-0">
                                     @if ($avatarUrl)
                                         <img src="{{ $avatarUrl }}" alt="Avatar" class="w-full h-full object-cover">
@@ -183,16 +172,32 @@
                                 </div>
                             </a>
 
+                            <a href="{{ route('profile.edit') }}" class="flex items-center justify-between px-3.5 py-2.5 text-ink-strong nav-hover-gold">
+                                <span>Edit Profile</span>
+                                <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                            </a>
+
                             <button type="button" id="dropdownThemeToggle"
+                                aria-haspopup="dialog"
+                                aria-controls="themeModal"
                                 class="w-full flex items-center justify-between px-3.5 py-2.5 text-ink-strong nav-hover-gold cursor-pointer">
                                 <span>Display Mode</span>
-                                <svg id="themeIconMoon" class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
-                                </svg>
-                                <svg id="themeIconSun" class="hidden w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="4"/>
-                                    <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
-                                </svg>
+                                <span class="inline-flex items-center gap-1.5">
+                                    <span id="dropdownThemeLabel" class="font-mono text-[11px] text-ink-muted">Device</span>
+                                    <svg id="themeIconSystem" class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                        <rect x="3" y="4" width="18" height="12" rx="2"/>
+                                        <path stroke-linecap="round" d="M8 20h8M12 16v4"/>
+                                    </svg>
+                                    <svg id="themeIconMoon" class="hidden w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                                    </svg>
+                                    <svg id="themeIconSun" class="hidden w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="4"/>
+                                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+                                    </svg>
+                                </span>
                             </button>
 
                             <a href="{{ route('settings') }}" class="flex items-center justify-between px-3.5 py-2.5 text-ink-strong nav-hover-gold">
@@ -301,6 +306,86 @@
         </a>
     </nav>
 
+    @auth
+        <!-- Display Mode Modal -->
+        <div id="themeModal"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="themeModalTitle"
+             class="hidden fixed inset-0 z-50 bg-canvas/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="panel-elevated w-full max-w-md rounded-2xl border border-hairline/25 p-5 sm:p-6 space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 id="themeModalTitle" class="text-lg font-bold text-ink-strong tracking-tight">Display Mode</h2>
+                        <p class="text-xs text-ink-muted mt-0.5">Choose how Twinkle looks on this device.</p>
+                    </div>
+                    <button type="button" id="closeThemeModalBtn" aria-label="Close display mode modal"
+                        class="min-w-[44px] min-h-[44px] w-9 h-9 rounded-full bg-surface-alt border border-hairline/25 text-ink-muted hover:text-accent nav-hover-gold flex items-center justify-center text-xl leading-none font-bold cursor-pointer">
+                        &times;
+                    </button>
+                </div>
+
+                <div class="space-y-2.5">
+                    <button type="button" data-theme-option="system" aria-pressed="false"
+                        class="w-full text-left border border-hairline/20 bg-surface-alt rounded-xl p-3.5 nav-hover-gold transition-colors cursor-pointer flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="3" y="4" width="18" height="12" rx="2"/>
+                                    <path stroke-linecap="round" d="M8 20h8M12 16v4"/>
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-semibold text-ink-strong">Follow Device</span>
+                                <span class="block text-xs text-ink-muted">Matches your browser or OS setting</span>
+                            </div>
+                        </div>
+                        <svg data-theme-check class="hidden w-5 h-5 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </button>
+
+                    <button type="button" data-theme-option="dark" aria-pressed="false"
+                        class="w-full text-left border border-hairline/20 bg-surface-alt rounded-xl p-3.5 nav-hover-gold transition-colors cursor-pointer flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-semibold text-ink-strong">Dark Mode</span>
+                                <span class="block text-xs text-ink-muted">Midnight Sky · Twinkling stars</span>
+                            </div>
+                        </div>
+                        <svg data-theme-check class="hidden w-5 h-5 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </button>
+
+                    <button type="button" data-theme-option="light" aria-pressed="false"
+                        class="w-full text-left border border-hairline/20 bg-surface-alt rounded-xl p-3.5 nav-hover-gold transition-colors cursor-pointer flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="4"/>
+                                    <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-semibold text-ink-strong">Light Mode</span>
+                                <span class="block text-xs text-ink-muted">Daylight Paper · Clean contrast</span>
+                            </div>
+                        </div>
+                        <svg data-theme-check class="hidden w-5 h-5 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endauth
+
     <!-- Image Lightbox Modal -->
     <div id="imageLightboxModal"
          role="dialog"
@@ -341,4 +426,73 @@
             <div id="imageLightboxDots" class="hidden items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-surface/90 border border-hairline/20"></div>
         </div>
     </div>
+
+    <!-- Global Hover Preview Card -->
+    <div id="hoverCard"
+         role="dialog"
+         aria-hidden="true"
+         class="hidden fixed z-50 w-80 max-w-[90vw] panel-elevated rounded-xl border border-hairline/25 overflow-hidden shadow-2xl pointer-events-auto"></div>
+
+    @auth
+        <!-- Media Crop & Adjust Modal -->
+        <div id="mediaCropperModal"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="mediaCropperTitle"
+             class="hidden fixed inset-0 z-[60] bg-canvas/85 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="panel-elevated w-full max-w-xl rounded-2xl border border-hairline/25 p-5 sm:p-6 space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 id="mediaCropperTitle" class="text-base font-bold text-ink-strong tracking-tight">Crop &amp; Adjust</h2>
+                        <p id="mediaCropperHint" class="text-xs text-ink-muted mt-0.5">Drag to reposition, scroll or slide to zoom.</p>
+                    </div>
+                    <button type="button" id="closeMediaCropperBtn" aria-label="Close cropper"
+                        class="min-w-[40px] min-h-[40px] w-9 h-9 rounded-full bg-surface-alt border border-hairline/25 text-ink-muted hover:text-accent nav-hover-gold flex items-center justify-center text-xl leading-none font-bold cursor-pointer">
+                        &times;
+                    </button>
+                </div>
+
+                <div class="rounded-xl overflow-hidden border border-hairline/25 bg-canvas">
+                    <canvas id="mediaCropperCanvas" class="block w-full touch-none cursor-grab active:cursor-grabbing"></canvas>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="flex items-center gap-3">
+                        <label for="mediaCropperZoom" class="text-xs font-medium text-ink-strong shrink-0">Zoom</label>
+                        <input id="mediaCropperZoom" type="range" min="1" max="3" step="0.05" value="1"
+                               class="w-full accent-[#E8C97F] cursor-pointer">
+                        <span id="mediaCropperZoomVal" class="font-mono text-xs text-ink-muted tabular-nums w-10 text-right">1.0&times;</span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="mediaCropperRotateLeft"
+                                class="px-3 py-1.5 rounded-lg bg-surface-alt border border-hairline/25 text-xs font-medium text-ink-strong hover:text-accent nav-hover-gold cursor-pointer">
+                                Rotate -90&deg;
+                            </button>
+                            <button type="button" id="mediaCropperRotateRight"
+                                class="px-3 py-1.5 rounded-lg bg-surface-alt border border-hairline/25 text-xs font-medium text-ink-strong hover:text-accent nav-hover-gold cursor-pointer">
+                                Rotate +90&deg;
+                            </button>
+                            <button type="button" id="mediaCropperReset"
+                                class="px-3 py-1.5 rounded-lg bg-surface-alt border border-hairline/20 text-xs font-medium text-ink-muted hover:text-ink-strong cursor-pointer">
+                                Reset
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="cancelMediaCropperBtn"
+                                class="px-4 py-2 rounded-lg text-xs font-medium text-ink border border-hairline/25 nav-hover-gold cursor-pointer">
+                                Cancel
+                            </button>
+                            <button type="button" id="applyMediaCropperBtn"
+                                class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold btn-glow cursor-pointer">
+                                Apply Crop
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endauth
 </div>

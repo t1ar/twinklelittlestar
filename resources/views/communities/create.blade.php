@@ -7,7 +7,7 @@
             <h1 class="font-bold text-2xl text-ink-strong tracking-tight mt-1">Create a community</h1>
         </div>
 
-        <form method="POST" action="{{ route('communities.store') }}"
+        <form method="POST" action="{{ route('communities.store') }}" enctype="multipart/form-data"
               class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
             @csrf
 
@@ -61,6 +61,32 @@
                     </span>
                 </span>
             </label>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="avatar" class="block text-sm font-medium text-ink-strong">Avatar (optional)</label>
+                    <input id="avatar" name="avatar" type="file" data-crop-kind="community-avatar" accept="image/jpeg,image/png,image/webp"
+                           class="mt-1 block w-full text-xs text-ink-muted file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border file:border-hairline/25 file:bg-surface-alt file:text-accent file:font-semibold" />
+                    <p class="text-[11px] text-ink-muted mt-1">Optimal: 256×256 px (1:1) · Max 2 MB</p>
+                    <div data-crop-preview-for="avatar" class="hidden mt-2 flex items-center gap-2.5 p-2 rounded-lg bg-surface-alt border border-hairline/20">
+                        <img src="" alt="Cropped avatar preview" class="w-10 h-10 rounded-lg object-cover border border-accent/35">
+                        <span data-crop-meta class="font-mono text-[11px] text-accent"></span>
+                    </div>
+                    <x-input-error :messages="$errors->get('avatar')" class="mt-1" />
+                </div>
+
+                <div>
+                    <label for="banner" class="block text-sm font-medium text-ink-strong">Banner (optional)</label>
+                    <input id="banner" name="banner" type="file" data-crop-kind="banner" accept="image/jpeg,image/png,image/webp"
+                           class="mt-1 block w-full text-xs text-ink-muted file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border file:border-hairline/25 file:bg-surface-alt file:text-accent file:font-semibold" />
+                    <p class="text-[11px] text-ink-muted mt-1">Optimal: 1200×300 px (4:1) · Max 2 MB</p>
+                    <div data-crop-preview-for="banner" class="hidden mt-2 space-y-1 p-2 rounded-lg bg-surface-alt border border-hairline/20">
+                        <img src="" alt="Cropped banner preview" class="w-full h-14 rounded object-cover border border-accent/35">
+                        <span data-crop-meta class="block font-mono text-[11px] text-accent"></span>
+                    </div>
+                    <x-input-error :messages="$errors->get('banner')" class="mt-1" />
+                </div>
+            </div>
 
             <div class="pt-2 border-t border-hairline/15 flex justify-end gap-3">
                 <a href="{{ route('communities.index') }}"

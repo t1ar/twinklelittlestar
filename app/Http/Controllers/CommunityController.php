@@ -7,6 +7,7 @@ use App\Models\CommunityJoinRequest;
 use App\Models\Post;
 use App\Services\CommunityPresenceService;
 use App\Services\NotificationService;
+use App\Services\ProfileMediaService;
 use App\Services\RecentActivityService;
 use App\Services\VoteService;
 use App\Support\FeedViewPreference;
@@ -27,13 +28,15 @@ class CommunityController extends Controller
         return view('communities.create');
     }
 
-    public function store(Request $request)
+    public function store(Request $request, ProfileMediaService $media)
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:50', 'unique:communities,name'],
             'description' => ['nullable', 'string', 'max:500'],
             'visibility' => ['nullable', 'in:public,private'],
             'require_post_approval' => ['nullable', 'boolean'],
+            'avatar' => ProfileMediaService::imageRules(),
+            'banner' => ProfileMediaService::imageRules(),
         ]);
 
         $slug = Str::slug($data['name']);
@@ -50,6 +53,29 @@ class CommunityController extends Controller
             'visibility' => $data['visibility'] ?? 'public',
             'require_post_approval' => (bool) ($data['require_post_approval'] ?? false),
         ]);
+
+        $dirty = false;
+        if ($request->hasFile('avatar')) {
+            $community->avatar = $media->storeAvatar(
+                $request->file('avatar'),
+                "communities/{$community->id}",
+                null,
+                'avatar',
+            );
+            $dirty = true;
+        }
+        if ($request->hasFile('banner')) {
+            $community->banner = $media->storeBanner(
+                $request->file('banner'),
+                "communities/{$community->id}",
+                null,
+                'banner',
+            );
+            $dirty = true;
+        }
+        if ($dirty) {
+            $community->save();
+        }
 
         // the creator automatically becomes an Admin
         $community->members()->attach($request->user()->id, ['role' => 'admin']);
@@ -140,6 +166,15 @@ class CommunityController extends Controller
         abort_if($community->isBanned($user), 403, 'You are banned from this community.');
 
         if ($community->isMember($user)) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'already_member',
+                    'is_member' => true,
+                    'is_pending' => false,
+                    'members_count' => $community->members()->count(),
+                ]);
+            }
+
             return back();
         }
 
@@ -151,10 +186,28 @@ class CommunityController extends Controller
 
             $notifications->joinRequestSubmitted($community, $user);
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'pending',
+                    'is_member' => false,
+                    'is_pending' => true,
+                    'members_count' => $community->members()->count(),
+                ]);
+            }
+
             return back()->with('status', 'Join request sent.');
         }
 
         $community->members()->syncWithoutDetaching([$user->id => ['role' => 'user']]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'joined',
+                'is_member' => true,
+                'is_pending' => false,
+                'members_count' => $community->members()->count(),
+            ]);
+        }
 
         return back();
     }
@@ -167,6 +220,15 @@ class CommunityController extends Controller
 
         $community->detachUserRoles($user->id);
         $community->members()->detach($user->id);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'left',
+                'is_member' => false,
+                'is_pending' => false,
+                'members_count' => $community->members()->count(),
+            ]);
+        }
 
         return back();
     }

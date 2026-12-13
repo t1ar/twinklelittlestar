@@ -91,9 +91,51 @@
             @if ($activeTab === 'settings' && $isAdmin)
                 <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
                     <h3 class="text-lg font-semibold text-ink-strong">Community Settings</h3>
-                    <form method="POST" action="{{ route('communities.settings.update', $community) }}" class="space-y-4">
+                    <form method="POST" action="{{ route('communities.settings.update', $community) }}" enctype="multipart/form-data" class="space-y-4">
                         @csrf
                         @method('PUT')
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-2 border-b border-hairline/15">
+                            <div class="space-y-2">
+                                <label for="manage_avatar" class="block text-xs font-medium text-ink-strong">Community Avatar</label>
+                                <div class="flex items-center gap-3">
+                                    <x-avatar :src="$community->avatar_url" :name="$community->name" size="lg" shape="rounded" />
+                                    <input id="manage_avatar" name="avatar" type="file" data-crop-kind="community-avatar" accept="image/jpeg,image/png,image/webp"
+                                           class="block w-full text-xs text-ink-muted file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border file:border-hairline/25 file:bg-surface-alt file:text-accent file:font-semibold" />
+                                </div>
+                                <p class="text-[11px] text-ink-muted">Optimal: 256×256 px (1:1) · Max 2 MB · Cropped &amp; optimized automatically</p>
+                                <div data-crop-preview-for="manage_avatar" class="hidden flex items-center gap-2.5 p-2 rounded-lg bg-surface-alt border border-hairline/20">
+                                    <img src="" alt="Cropped avatar preview" class="w-10 h-10 rounded-lg object-cover border border-accent/35">
+                                    <span data-crop-meta class="font-mono text-[11px] text-accent"></span>
+                                </div>
+                                @if ($community->avatar)
+                                    <label class="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer">
+                                        <input type="checkbox" name="remove_avatar" value="1" data-crop-remove-for="manage_avatar" class="rounded bg-surface-alt border-hairline/35 text-danger focus:ring-danger">
+                                        <span>Remove current avatar</span>
+                                    </label>
+                                @endif
+                            </div>
+
+                            <div class="space-y-2">
+                                <label for="manage_banner" class="block text-xs font-medium text-ink-strong">Community Banner</label>
+                                @if ($community->banner_url)
+                                    <img src="{{ $community->banner_url }}" alt="Community banner" class="w-full h-16 object-cover rounded-lg border border-hairline/20">
+                                @endif
+                                <input id="manage_banner" name="banner" type="file" data-crop-kind="banner" accept="image/jpeg,image/png,image/webp"
+                                       class="block w-full text-xs text-ink-muted file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border file:border-hairline/25 file:bg-surface-alt file:text-accent file:font-semibold" />
+                                <p class="text-[11px] text-ink-muted">Optimal: 1200×300 px (4:1) · Max 2 MB · Cropped &amp; optimized automatically</p>
+                                <div data-crop-preview-for="manage_banner" class="hidden space-y-1 p-2 rounded-lg bg-surface-alt border border-hairline/20">
+                                    <img src="" alt="Cropped banner preview" class="w-full h-14 rounded object-cover border border-accent/35">
+                                    <span data-crop-meta class="block font-mono text-[11px] text-accent"></span>
+                                </div>
+                                @if ($community->banner)
+                                    <label class="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer">
+                                        <input type="checkbox" name="remove_banner" value="1" data-crop-remove-for="manage_banner" class="rounded bg-surface-alt border-hairline/35 text-danger focus:ring-danger">
+                                        <span>Remove current banner</span>
+                                    </label>
+                                @endif
+                            </div>
+                        </div>
 
                         <div>
                             <label for="description" class="block text-sm font-medium text-ink-strong">Description</label>

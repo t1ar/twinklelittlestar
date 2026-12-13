@@ -9,6 +9,7 @@ use App\Models\CommunityRole;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\ProfileMediaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,7 +83,7 @@ class CommunityModerationController extends Controller
         ));
     }
 
-    public function updateSettings(Request $request, Community $community, NotificationService $notifications)
+    public function updateSettings(Request $request, Community $community, NotificationService $notifications, ProfileMediaService $media)
     {
         $user = $request->user();
         abort_unless($community->isAdmin($user), 403);
@@ -91,18 +92,51 @@ class CommunityModerationController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
             'visibility' => ['required', 'in:public,private'],
             'require_post_approval' => ['nullable', 'boolean'],
+            'avatar' => ProfileMediaService::imageRules(),
+            'banner' => ProfileMediaService::imageRules(),
+            'remove_avatar' => ['nullable', 'boolean'],
+            'remove_banner' => ['nullable', 'boolean'],
         ]);
+
+        $avatarPath = $community->avatar;
+        $bannerPath = $community->banner;
+
+        if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
+            $media->delete($avatarPath);
+            $avatarPath = null;
+        } elseif ($request->hasFile('avatar')) {
+            $avatarPath = $media->storeAvatar(
+                $request->file('avatar'),
+                "communities/{$community->id}",
+                $avatarPath,
+                'avatar',
+            );
+        }
+
+        if ($request->boolean('remove_banner') && ! $request->hasFile('banner')) {
+            $media->delete($bannerPath);
+            $bannerPath = null;
+        } elseif ($request->hasFile('banner')) {
+            $bannerPath = $media->storeBanner(
+                $request->file('banner'),
+                "communities/{$community->id}",
+                $bannerPath,
+                'banner',
+            );
+        }
 
         $wasApprovalEnabled = (bool) $community->require_post_approval;
         $newApprovalEnabled = (bool) ($data['require_post_approval'] ?? false);
 
         $autoApprovedPosts = collect();
 
-        DB::transaction(function () use ($community, $data, $wasApprovalEnabled, $newApprovalEnabled, $user, &$autoApprovedPosts) {
+        DB::transaction(function () use ($community, $data, $avatarPath, $bannerPath, $wasApprovalEnabled, $newApprovalEnabled, $user, &$autoApprovedPosts) {
             $community->update([
                 'description' => $data['description'] ?? null,
                 'visibility' => $data['visibility'],
                 'require_post_approval' => $newApprovalEnabled,
+                'avatar' => $avatarPath,
+                'banner' => $bannerPath,
             ]);
 
             if ($wasApprovalEnabled && ! $newApprovalEnabled) {
@@ -131,6 +165,47 @@ class CommunityModerationController extends Controller
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'settings'])
             ->with('status', 'Community settings updated.');
+    }
+
+    public function updateMedia(Request $request, Community $community, ProfileMediaService $media)
+    {
+        $user = $request->user();
+        abort_unless($community->isAdmin($user), 403);
+
+        $request->validate([
+            'avatar' => ProfileMediaService::imageRules(),
+            'banner' => ProfileMediaService::imageRules(),
+            'remove_avatar' => ['nullable', 'boolean'],
+            'remove_banner' => ['nullable', 'boolean'],
+        ]);
+
+        if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
+            $media->delete($community->avatar);
+            $community->avatar = null;
+        } elseif ($request->hasFile('avatar')) {
+            $community->avatar = $media->storeAvatar(
+                $request->file('avatar'),
+                "communities/{$community->id}",
+                $community->avatar,
+                'avatar',
+            );
+        }
+
+        if ($request->boolean('remove_banner') && ! $request->hasFile('banner')) {
+            $media->delete($community->banner);
+            $community->banner = null;
+        } elseif ($request->hasFile('banner')) {
+            $community->banner = $media->storeBanner(
+                $request->file('banner'),
+                "communities/{$community->id}",
+                $community->banner,
+                'banner',
+            );
+        }
+
+        $community->save();
+
+        return back()->with('status', 'Community branding updated.');
     }
 
     public function storeRole(Request $request, Community $community)

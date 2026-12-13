@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Community extends Model
 {
@@ -11,6 +12,8 @@ class Community extends Model
         'name',
         'slug',
         'description',
+        'avatar',
+        'banner',
         'creator_id',
         'visibility',
         'require_post_approval',
@@ -19,6 +22,30 @@ class Community extends Model
     protected $casts = [
         'require_post_approval' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (Community $community): void {
+            $paths = array_values(array_filter([$community->avatar, $community->banner]));
+            if ($paths !== []) {
+                Storage::disk(config('images.disk', 'public'))->delete($paths);
+            }
+        });
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return ! empty($this->avatar)
+            ? Storage::disk(config('images.disk', 'public'))->url($this->avatar)
+            : null;
+    }
+
+    public function getBannerUrlAttribute(): ?string
+    {
+        return ! empty($this->banner)
+            ? Storage::disk(config('images.disk', 'public'))->url($this->banner)
+            : null;
+    }
 
     public function creator()
     {

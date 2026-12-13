@@ -13,10 +13,10 @@
 <div class="panel-elevated rounded-xl p-5 border border-hairline/20 space-y-4">
     <!-- Header: Community Name & Public/Private Identifier -->
     <div class="flex items-start justify-between gap-2.5">
-        <a href="{{ route('communities.show', $community) }}" class="flex items-center gap-2.5 min-w-0 group">
-            <span class="w-9 h-9 rounded-lg bg-accent/15 border border-accent/35 flex items-center justify-center font-bold text-accent text-sm shrink-0">
-                {{ strtoupper(substr($community->name, 0, 1)) }}
-            </span>
+        <a href="{{ route('communities.show', $community) }}"
+           data-hover-community="{{ $community->slug }}"
+           class="flex items-center gap-2.5 min-w-0 group">
+            <x-avatar :src="$community->avatar_url" :name="$community->name" size="md" shape="rounded" />
             <h3 class="font-semibold text-ink-strong truncate group-hover:text-accent transition-colors">
                 t/{{ $community->name }}
             </h3>

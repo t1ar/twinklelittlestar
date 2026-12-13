@@ -2,7 +2,14 @@
 
 <div class="mt-4 pl-4 border-l-2 border-hairline/25">
     <p class="text-xs text-ink-muted flex flex-wrap items-center gap-1.5">
-        <span class="font-medium text-ink-strong">{{ $comment->user->name }}</span>
+        <a href="{{ route('users.show', $comment->user) }}"
+           data-hover-user="{{ $comment->user->username }}"
+           class="inline-flex items-center gap-1.5 font-medium text-ink-strong hover:text-accent transition-colors">
+            @if ($comment->user->avatar_url)
+                <img src="{{ $comment->user->avatar_url }}" alt="" class="w-4 h-4 rounded-full object-cover shrink-0">
+            @endif
+            <span>{{ $comment->user->name }}</span>
+        </a>
         <x-role-badge :is-admin="$commentBadge['is_admin']" :roles="$commentBadge['roles']" />
         <span>·</span>
         <span class="font-mono tabular-nums">{{ $comment->created_at->diffForHumans() }}</span>

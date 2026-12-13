@@ -35,6 +35,11 @@ class AppServiceProvider extends ServiceProvider
                 ->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('media-upload', function (Request $request) {
+            return Limit::perMinute((int) config('images.media_upload_throttle_per_minute', 10))
+                ->by($request->user()?->id ?: $request->ip());
+        });
+
         View::composer('components.twinkle-shell', function ($view): void {
             $user = auth()->user();
             $recentActivity = app(RecentActivityService::class);
@@ -42,7 +47,7 @@ class AppServiceProvider extends ServiceProvider
             $sidebarJoinedCommunities = $user !== null
                 ? $user->communities()
                     ->orderBy('communities.name')
-                    ->get(['communities.id', 'communities.name', 'communities.slug', 'communities.visibility'])
+                    ->get(['communities.id', 'communities.name', 'communities.slug', 'communities.visibility', 'communities.avatar'])
                 : collect();
 
             $sidebarRecentCommunities = $recentActivity->recentCommunities($user, 5);

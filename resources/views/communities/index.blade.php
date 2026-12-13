@@ -14,8 +14,10 @@
         </div>
         @forelse ($communities as $community)
             <a href="{{ route('communities.show', $community) }}"
+               data-hover-community="{{ $community->slug }}"
                class="block panel-elevated p-5 rounded-xl border border-hairline/20 hover:border-accent/45 transition-colors group">
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <x-avatar :src="$community->avatar_url" :name="$community->name" size="md" shape="rounded" />
                     <span class="font-semibold text-ink-strong text-lg group-hover:text-accent transition-colors">t/{{ $community->name }}</span>
                     @if ($community->isPrivate())
                         <span class="badge-role-purple px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/40">

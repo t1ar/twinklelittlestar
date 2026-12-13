@@ -5,10 +5,12 @@ use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\CommunityModerationController;
 use App\Http\Controllers\DevMailboxController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\HoverCardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RecentActivityController;
+use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\VoteController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +41,9 @@ Route::middleware('auth')->group(function () {
     // Profile (from Breeze)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/media', [ProfileController::class, 'updateMedia'])
+        ->middleware('throttle:media-upload')
+        ->name('profile.media.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // Communities
@@ -50,6 +55,9 @@ Route::middleware('auth')->group(function () {
     // Community Moderation & Roles
     Route::get('/t/{community}/manage', [CommunityModerationController::class, 'index'])->name('communities.manage');
     Route::put('/t/{community}/settings', [CommunityModerationController::class, 'updateSettings'])->name('communities.settings.update');
+    Route::post('/t/{community}/media', [CommunityModerationController::class, 'updateMedia'])
+        ->middleware('throttle:media-upload')
+        ->name('communities.media.update');
     Route::post('/t/{community}/roles', [CommunityModerationController::class, 'storeRole'])->name('communities.roles.store');
     Route::put('/t/{community}/roles/{role}', [CommunityModerationController::class, 'updateRole'])->name('communities.roles.update');
     Route::delete('/t/{community}/roles/{role}', [CommunityModerationController::class, 'destroyRole'])->name('communities.roles.destroy');
@@ -95,6 +103,13 @@ Route::middleware('auth')->group(function () {
 });
 
 // Public pages (keep these after the routes above)
+Route::get('/u/{user:username}', [UserProfileController::class, 'show'])->name('users.show');
+Route::get('/hover/community/{community}', [HoverCardController::class, 'community'])
+    ->middleware('throttle:120,1')
+    ->name('hover.community');
+Route::get('/hover/user/{user:username}', [HoverCardController::class, 'user'])
+    ->middleware('throttle:120,1')
+    ->name('hover.user');
 Route::get('/t/{community}', [CommunityController::class, 'show'])->name('communities.show');
 Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
 Route::get('/posts/{post}/images', [PostController::class, 'images'])->name('posts.images');

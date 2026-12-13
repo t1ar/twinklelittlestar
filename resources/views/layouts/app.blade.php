@@ -7,10 +7,8 @@
 
         <title>{{ config('app.name', 'Twinkle') }}</title>
 
+        <x-theme-init-script />
         <script>
-            if (localStorage.getItem('theme') === 'light') {
-                document.documentElement.classList.add('light-theme');
-            }
             if (localStorage.getItem('sidebarCollapsed') === 'true') {
                 document.documentElement.classList.add('sidebar-collapsed');
             }

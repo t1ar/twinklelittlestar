@@ -1,7 +1,7 @@
 @php
     $cleanUsername = ltrim((string) ($user->username ?? $user->name), '@');
-    $initials = strtoupper(substr(trim($user->name), 0, 1) ?: 'T');
-    $avatarUrl = !empty($user->avatar) ? asset('storage/' . $user->avatar) : null;
+    $avatarUrl = $user->avatar_url;
+    $bannerUrl = $user->banner_url;
     $userPosts = $user->posts()->with('community')->latest()->get();
 @endphp
 
@@ -26,7 +26,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('profile.update') }}" class="space-y-4">
+                <form method="POST" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     @method('PATCH')
 
@@ -42,6 +42,57 @@
                         <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" required autocomplete="username"
                                class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
                         <x-input-error :messages="$errors->get('email')" class="mt-1.5" />
+                    </div>
+
+                    <div>
+                        <label for="bio" class="block text-xs font-medium text-ink-strong mb-1.5">Bio</label>
+                        <textarea id="bio" name="bio" rows="3" maxlength="300" placeholder="Tell others a bit about yourself..."
+                                  class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted text-sm px-3 py-2 rounded-lg focus:outline-none">{{ old('bio', $user->bio) }}</textarea>
+                        <x-input-error :messages="$errors->get('bio')" class="mt-1.5" />
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-hairline/15">
+                        <div class="space-y-2">
+                            <label for="avatar" class="block text-xs font-medium text-ink-strong">Profile Picture</label>
+                            <div class="flex items-center gap-3">
+                                <x-avatar :src="$avatarUrl" :name="$user->name" size="lg" shape="circle" />
+                                <input id="avatar" name="avatar" type="file" data-crop-kind="user-avatar" accept="image/jpeg,image/png,image/webp"
+                                       class="block w-full text-xs text-ink-muted file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border file:border-hairline/25 file:bg-surface-alt file:text-accent file:font-semibold" />
+                            </div>
+                            <p class="text-[11px] text-ink-muted">Optimal: 256×256 px (1:1) · Max 2 MB · Cropped &amp; optimized automatically</p>
+                            <div data-crop-preview-for="avatar" class="hidden flex items-center gap-2.5 p-2 rounded-lg bg-surface-alt border border-hairline/20">
+                                <img src="" alt="Cropped avatar preview" class="w-10 h-10 rounded-full object-cover border border-accent/35">
+                                <span data-crop-meta class="font-mono text-[11px] text-accent"></span>
+                            </div>
+                            @if ($user->avatar)
+                                <label class="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer">
+                                    <input type="checkbox" name="remove_avatar" value="1" data-crop-remove-for="avatar" class="rounded bg-surface-alt border-hairline/35 text-danger focus:ring-danger">
+                                    <span>Remove profile picture</span>
+                                </label>
+                            @endif
+                            <x-input-error :messages="$errors->get('avatar')" class="mt-1" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="banner" class="block text-xs font-medium text-ink-strong">Profile Banner</label>
+                            @if ($bannerUrl)
+                                <img src="{{ $bannerUrl }}" alt="Current banner" class="w-full h-16 object-cover rounded-lg border border-hairline/20">
+                            @endif
+                            <input id="banner" name="banner" type="file" data-crop-kind="banner" accept="image/jpeg,image/png,image/webp"
+                                   class="block w-full text-xs text-ink-muted file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border file:border-hairline/25 file:bg-surface-alt file:text-accent file:font-semibold" />
+                            <p class="text-[11px] text-ink-muted">Optimal: 1200×300 px (4:1) · Max 2 MB · Cropped &amp; optimized automatically</p>
+                            <div data-crop-preview-for="banner" class="hidden space-y-1 p-2 rounded-lg bg-surface-alt border border-hairline/20">
+                                <img src="" alt="Cropped banner preview" class="w-full h-14 rounded object-cover border border-accent/35">
+                                <span data-crop-meta class="block font-mono text-[11px] text-accent"></span>
+                            </div>
+                            @if ($user->banner)
+                                <label class="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer">
+                                    <input type="checkbox" name="remove_banner" value="1" data-crop-remove-for="banner" class="rounded bg-surface-alt border-hairline/35 text-danger focus:ring-danger">
+                                    <span>Remove banner</span>
+                                </label>
+                            @endif
+                            <x-input-error :messages="$errors->get('banner')" class="mt-1" />
+                        </div>
                     </div>
 
                     <div class="flex justify-end">
@@ -169,41 +220,47 @@
 
         <!-- Sticky Right Identity Rail -->
         <aside class="lg:sticky lg:top-20 self-start space-y-4">
-            <div class="panel-elevated rounded-xl border border-hairline/20 p-5 space-y-4">
-                <div class="flex items-center gap-3.5">
-                    <div class="w-12 h-12 rounded-full overflow-hidden bg-accent/15 border border-accent/40 flex items-center justify-center text-accent font-bold text-lg shrink-0">
-                        @if ($avatarUrl)
-                            <img src="{{ $avatarUrl }}" alt="{{ $user->name }}" class="w-full h-full object-cover">
-                        @else
-                            <span>{{ $initials }}</span>
-                        @endif
-                    </div>
-                    <div class="min-w-0">
-                        <p class="font-semibold text-ink-strong truncate">{{ $user->name }}</p>
-                        <p class="font-mono text-xs text-ink-muted truncate">{{ '@' . $cleanUsername }}</p>
-                    </div>
+            <div class="panel-elevated rounded-xl border border-hairline/20 overflow-hidden">
+                <div class="h-20 w-full bg-gradient-to-br from-surface-alt via-canvas to-accent/20 overflow-hidden">
+                    @if ($bannerUrl)
+                        <img src="{{ $bannerUrl }}" alt="{{ $user->name }} banner" class="w-full h-full object-cover">
+                    @endif
                 </div>
 
-                <div class="pt-3 border-t border-hairline/15 space-y-2 text-xs text-ink-muted">
-                    <div class="flex items-center justify-between">
-                        <span>Posts</span>
-                        <span class="font-mono font-semibold text-ink-strong tabular-nums">{{ $userPosts->count() }}</span>
+                <div class="p-5 space-y-4">
+                    <div class="flex items-end gap-3.5 -mt-10">
+                        <x-avatar :src="$avatarUrl" :name="$user->name" size="lg" shape="circle" class="ring-4 ring-surface bg-surface" />
+                        <div class="min-w-0 pt-2">
+                            <p class="font-semibold text-ink-strong truncate">{{ $user->name }}</p>
+                            <p class="font-mono text-xs text-ink-muted truncate">{{ '@' . $cleanUsername }}</p>
+                        </div>
                     </div>
-                    <div class="flex items-center justify-between">
-                        <span>Member since</span>
-                        <span class="font-mono text-ink-strong">{{ $user->created_at?->format('M Y') }}</span>
-                    </div>
-                </div>
 
-                <div class="pt-2 space-y-2">
-                    <a href="{{ route('notifications.index') }}#preferences"
-                       class="block w-full text-center px-4 py-2 rounded-lg bg-surface-alt border border-hairline/25 text-accent text-xs font-semibold nav-hover-gold transition-colors">
-                        Notification Preferences
-                    </a>
-                    <a href="{{ route('settings') }}"
-                       class="block w-full text-center px-4 py-2 rounded-lg bg-surface-alt border border-hairline/20 text-ink text-xs font-medium nav-hover-gold transition-colors">
-                        Display Settings
-                    </a>
+                    <div class="pt-3 border-t border-hairline/15 space-y-2 text-xs text-ink-muted">
+                        <div class="flex items-center justify-between">
+                            <span>Posts</span>
+                            <span class="font-mono font-semibold text-ink-strong tabular-nums">{{ $userPosts->count() }}</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span>Cake Day</span>
+                            <span class="font-mono text-ink-strong">{{ $user->created_at?->format('M j, Y') }}</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 space-y-2">
+                        <a href="{{ route('users.show', $user) }}"
+                           class="block w-full text-center px-4 py-2 rounded-lg bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold btn-glow">
+                            View Public Profile
+                        </a>
+                        <a href="{{ route('notifications.index') }}#preferences"
+                           class="block w-full text-center px-4 py-2 rounded-lg bg-surface-alt border border-hairline/25 text-accent text-xs font-semibold nav-hover-gold transition-colors">
+                            Notification Preferences
+                        </a>
+                        <a href="{{ route('settings') }}"
+                           class="block w-full text-center px-4 py-2 rounded-lg bg-surface-alt border border-hairline/20 text-ink text-xs font-medium nav-hover-gold transition-colors">
+                            Display Settings
+                        </a>
+                    </div>
                 </div>
             </div>
         </aside>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Services\NotificationService;
+use App\Services\ProfileMediaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,16 +26,45 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request, NotificationService $notifications): RedirectResponse
+    public function update(ProfileUpdateRequest $request, NotificationService $notifications, ProfileMediaService $media): RedirectResponse
     {
         $user = $request->user();
         $oldEmail = $user->email;
+        $validated = $request->validated();
 
-        $user->fill($request->validated());
+        $user->fill([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'bio' => $validated['bio'] ?? null,
+        ]);
 
         $emailChanged = $user->isDirty('email');
         if ($emailChanged) {
             $user->email_verified_at = null;
+        }
+
+        if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
+            $media->delete($user->avatar);
+            $user->avatar = null;
+        } elseif ($request->hasFile('avatar')) {
+            $user->avatar = $media->storeAvatar(
+                $request->file('avatar'),
+                "users/{$user->id}",
+                $user->avatar,
+                'avatar',
+            );
+        }
+
+        if ($request->boolean('remove_banner') && ! $request->hasFile('banner')) {
+            $media->delete($user->banner);
+            $user->banner = null;
+        } elseif ($request->hasFile('banner')) {
+            $user->banner = $media->storeBanner(
+                $request->file('banner'),
+                "users/{$user->id}",
+                $user->banner,
+                'banner',
+            );
         }
 
         $user->save();
@@ -44,6 +74,46 @@ class ProfileController extends Controller
         }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    public function updateMedia(Request $request, ProfileMediaService $media): RedirectResponse
+    {
+        $user = $request->user();
+
+        $request->validate([
+            'avatar' => ProfileMediaService::imageRules(),
+            'banner' => ProfileMediaService::imageRules(),
+            'remove_avatar' => ['nullable', 'boolean'],
+            'remove_banner' => ['nullable', 'boolean'],
+        ]);
+
+        if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
+            $media->delete($user->avatar);
+            $user->avatar = null;
+        } elseif ($request->hasFile('avatar')) {
+            $user->avatar = $media->storeAvatar(
+                $request->file('avatar'),
+                "users/{$user->id}",
+                $user->avatar,
+                'avatar',
+            );
+        }
+
+        if ($request->boolean('remove_banner') && ! $request->hasFile('banner')) {
+            $media->delete($user->banner);
+            $user->banner = null;
+        } elseif ($request->hasFile('banner')) {
+            $user->banner = $media->storeBanner(
+                $request->file('banner'),
+                "users/{$user->id}",
+                $user->banner,
+                'banner',
+            );
+        }
+
+        $user->save();
+
+        return back()->with('status', 'Profile media updated.');
     }
 
     /**

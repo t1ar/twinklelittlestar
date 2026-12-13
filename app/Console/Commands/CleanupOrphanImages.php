@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Community;
 use App\Models\PostImage;
+use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
@@ -10,24 +12,43 @@ class CleanupOrphanImages extends Command
 {
     protected $signature = 'images:cleanup {--dry-run : List orphan files without deleting them}';
 
-    protected $description = 'Delete stored post image files that have no matching database record';
+    protected $description = 'Delete stored post, avatar, and banner image files that have no matching database record';
 
     public function handle(): int
     {
         $diskName = (string) config('images.disk', 'public');
-        $directory = trim((string) config('images.directory', 'posts'), '/');
+        $postDirectory = trim((string) config('images.directory', 'posts'), '/');
         $disk = Storage::disk($diskName);
 
-        $allFiles = $disk->allFiles($directory);
+        $allFiles = collect([$postDirectory, 'avatars', 'banners'])
+            ->flatMap(fn (string $dir) => $disk->allFiles($dir))
+            ->unique()
+            ->values()
+            ->all();
+
         if ($allFiles === []) {
-            $this->info('No stored post image files found.');
+            $this->info('No stored image files found.');
 
             return self::SUCCESS;
         }
 
-        $knownPaths = PostImage::query()
+        $knownPostPaths = PostImage::query()
             ->get(['path', 'thumb_path'])
-            ->flatMap(fn (PostImage $image) => [$image->path, $image->thumb_path])
+            ->flatMap(fn (PostImage $image) => [$image->path, $image->thumb_path]);
+
+        $knownAvatarPaths = User::query()
+            ->whereNotNull('avatar')
+            ->pluck('avatar')
+            ->merge(Community::query()->whereNotNull('avatar')->pluck('avatar'));
+
+        $knownBannerPaths = User::query()
+            ->whereNotNull('banner')
+            ->pluck('banner')
+            ->merge(Community::query()->whereNotNull('banner')->pluck('banner'));
+
+        $knownPaths = $knownPostPaths
+            ->merge($knownAvatarPaths)
+            ->merge($knownBannerPaths)
             ->filter()
             ->flip();
 

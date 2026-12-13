@@ -1,17 +1,13 @@
 <x-app-layout active="settings">
     <div class="py-6 sm:py-8 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6"
          x-data="{
-            isLight: document.documentElement.classList.contains('light-theme'),
-            setTheme(light) {
-                this.isLight = light;
-                document.documentElement.classList.toggle('light-theme', light);
-                localStorage.setItem('theme', light ? 'light' : 'dark');
-                document.getElementById('themeIconMoon')?.classList.toggle('hidden', light);
-                document.getElementById('themeIconSun')?.classList.toggle('hidden', !light);
-                document.getElementById('topbarThemeMoon')?.classList.toggle('hidden', light);
-                document.getElementById('topbarThemeSun')?.classList.toggle('hidden', !light);
+            mode: window.twinkleTheme ? window.twinkleTheme.getMode() : 'system',
+            setMode(next) {
+                this.mode = next;
+                window.twinkleTheme?.setMode(next);
             }
-         }">
+         }"
+         @twinkle:theme-changed.window="mode = $event.detail.mode">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-bold text-ink-strong tracking-tight">Settings</h1>
@@ -29,30 +25,46 @@
                 <section class="panel-elevated rounded-xl border border-hairline/20 p-5 sm:p-6 space-y-4">
                     <div>
                         <h2 class="text-base font-semibold text-ink-strong">Display Mode</h2>
-                        <p class="text-xs text-ink-muted mt-0.5">Switch between Midnight Sky (dark) and Daylight Paper (light).</p>
+                        <p class="text-xs text-ink-muted mt-0.5">Follow your device setting, or choose Midnight Sky (dark) or Daylight Paper (light).</p>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <button type="button" @click="setTheme(false)"
-                            :class="!isLight ? 'border-accent bg-accent/10' : 'border-hairline/20 bg-surface-alt'"
-                            class="text-left border rounded-xl p-4 nav-hover-gold transition-colors cursor-pointer flex items-center justify-between">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <button type="button" @click="setMode('system')"
+                            :aria-pressed="mode === 'system'"
+                            :class="{ 'border-accent bg-accent/10': mode === 'system', 'border-hairline/20 bg-surface-alt': mode !== 'system' }"
+                            class="text-left border rounded-xl p-4 nav-hover-gold transition-colors cursor-pointer flex items-center justify-between gap-2">
+                            <div>
+                                <span class="block text-sm font-semibold text-ink-strong">Follow Device</span>
+                                <span class="block text-xs text-ink-muted mt-0.5">Browser / OS setting</span>
+                            </div>
+                            <svg class="w-5 h-5 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="12" rx="2"/>
+                                <path stroke-linecap="round" d="M8 20h8M12 16v4"/>
+                            </svg>
+                        </button>
+
+                        <button type="button" @click="setMode('dark')"
+                            :aria-pressed="mode === 'dark'"
+                            :class="{ 'border-accent bg-accent/10': mode === 'dark', 'border-hairline/20 bg-surface-alt': mode !== 'dark' }"
+                            class="text-left border rounded-xl p-4 nav-hover-gold transition-colors cursor-pointer flex items-center justify-between gap-2">
                             <div>
                                 <span class="block text-sm font-semibold text-ink-strong">Dark Mode</span>
-                                <span class="block text-xs text-ink-muted mt-0.5">Midnight Sky · Twinkling stars</span>
+                                <span class="block text-xs text-ink-muted mt-0.5">Midnight Sky · Stars</span>
                             </div>
-                            <svg class="w-5 h-5 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <svg class="w-5 h-5 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
                             </svg>
                         </button>
 
-                        <button type="button" @click="setTheme(true)"
-                            :class="isLight ? 'border-accent bg-accent/10' : 'border-hairline/20 bg-surface-alt'"
-                            class="text-left border rounded-xl p-4 nav-hover-gold transition-colors cursor-pointer flex items-center justify-between">
+                        <button type="button" @click="setMode('light')"
+                            :aria-pressed="mode === 'light'"
+                            :class="{ 'border-accent bg-accent/10': mode === 'light', 'border-hairline/20 bg-surface-alt': mode !== 'light' }"
+                            class="text-left border rounded-xl p-4 nav-hover-gold transition-colors cursor-pointer flex items-center justify-between gap-2">
                             <div>
                                 <span class="block text-sm font-semibold text-ink-strong">Light Mode</span>
-                                <span class="block text-xs text-ink-muted mt-0.5">Daylight Paper · Clean contrast</span>
+                                <span class="block text-xs text-ink-muted mt-0.5">Daylight Paper</span>
                             </div>
-                            <svg class="w-5 h-5 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <svg class="w-5 h-5 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
                                 <circle cx="12" cy="12" r="4"/>
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
                             </svg>

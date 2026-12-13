@@ -9,11 +9,25 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['name', 'username', 'email', 'password', 'notify_social', 'notify_community', 'notify_mod_queue'])]
+#[Fillable(['name', 'username', 'email', 'password', 'avatar', 'banner', 'bio', 'notify_social', 'notify_community', 'notify_mod_queue'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, Notifiable;
+
+    protected static function booted(): void
+    {
+        static::deleting(function (User $user): void {
+            $paths = array_values(array_filter([$user->avatar, $user->banner]));
+            if ($paths !== []) {
+                Storage::disk(config('images.disk', 'public'))->delete($paths);
+            }
+        });
+    }
+
     public function posts()       { return $this->hasMany(Post::class); }
     public function comments()    { return $this->hasMany(Comment::class); }
     public function votes()       { return $this->hasMany(Vote::class); }
@@ -21,8 +35,30 @@ class User extends Authenticatable
     public function communityRoles() { return $this->belongsToMany(CommunityRole::class, 'community_role_user')->withTimestamps(); }
     public function communityBans()  { return $this->hasMany(CommunityBan::class); }
     public function communityJoinRequests() { return $this->hasMany(CommunityJoinRequest::class); }
-    /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return ! empty($this->avatar)
+            ? Storage::disk(config('images.disk', 'public'))->url($this->avatar)
+            : null;
+    }
+
+    public function getBannerUrlAttribute(): ?string
+    {
+        return ! empty($this->banner)
+            ? Storage::disk(config('images.disk', 'public'))->url($this->banner)
+            : null;
+    }
+
+    public function getInitialsAttribute(): string
+    {
+        return strtoupper(substr(trim((string) $this->name), 0, 1) ?: 'T');
+    }
+
+    public function totalKarma(): int
+    {
+        return (int) $this->posts()->sum('score') + (int) $this->comments()->sum('score');
+    }
 
     /**
      * Get the attributes that should be cast.

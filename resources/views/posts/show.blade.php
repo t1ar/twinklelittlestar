@@ -58,11 +58,22 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted mb-2">
                     <div class="flex flex-wrap items-center gap-1.5">
                         <a href="{{ route('communities.show', $post->community) }}"
-                           class="px-2.5 py-0.5 rounded-full bg-surface-alt border border-hairline/20 text-accent font-medium nav-hover-gold">
-                            t/{{ $post->community->name }}
+                           data-hover-community="{{ $post->community->slug }}"
+                           class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-alt border border-hairline/20 text-accent font-medium nav-hover-gold">
+                            @if ($post->community->avatar_url)
+                                <img src="{{ $post->community->avatar_url }}" alt="" class="w-3.5 h-3.5 rounded-full object-cover shrink-0">
+                            @endif
+                            <span>t/{{ $post->community->name }}</span>
                         </a>
                         <span>·</span>
-                        <span class="text-ink font-medium">by {{ $post->user->name }}</span>
+                        <a href="{{ route('users.show', $post->user) }}"
+                           data-hover-user="{{ $post->user->username }}"
+                           class="inline-flex items-center gap-1.5 text-ink font-medium hover:text-accent transition-colors">
+                            @if ($post->user->avatar_url)
+                                <img src="{{ $post->user->avatar_url }}" alt="" class="w-4 h-4 rounded-full object-cover shrink-0">
+                            @endif
+                            <span>by {{ $post->user->name }}</span>
+                        </a>
                         <x-role-badge :is-admin="$postBadge['is_admin']" :roles="$postBadge['roles']" />
                         <span>·</span>
                         <span class="font-mono tabular-nums">{{ $post->created_at->diffForHumans() }}</span>

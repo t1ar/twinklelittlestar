@@ -79,10 +79,9 @@
             <div x-show="recentOpen" x-transition.opacity.duration.150ms class="space-y-0.5">
                 @forelse ($recentCommunities as $recentCommunity)
                     <a href="{{ route('communities.show', $recentCommunity) }}"
+                       data-hover-community="{{ $recentCommunity->slug }}"
                        class="nav-hover-gold flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors {{ $currentCommunityId === $recentCommunity->id ? 'bg-accent/15 text-accent font-semibold' : 'text-ink' }}">
-                        <span class="w-6 h-6 rounded-md bg-accent/15 border border-accent/30 flex items-center justify-center text-accent font-bold text-[11px] shrink-0">
-                            {{ strtoupper(substr($recentCommunity->name, 0, 1)) }}
-                        </span>
+                        <x-avatar :src="$recentCommunity->avatar_url" :name="$recentCommunity->name" size="sm" shape="rounded" />
                         <span class="truncate flex-1">t/{{ $recentCommunity->name }}</span>
                         @if ($recentCommunity->isPrivate())
                             <svg class="w-3 h-3 text-ink-muted shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -122,10 +121,9 @@
 
                     @forelse ($joinedCommunities as $joinedCommunity)
                         <a href="{{ route('communities.show', $joinedCommunity) }}"
+                           data-hover-community="{{ $joinedCommunity->slug }}"
                            class="nav-hover-gold flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors {{ $currentCommunityId === $joinedCommunity->id ? 'bg-accent/15 text-accent font-semibold' : 'text-ink' }}">
-                            <span class="w-6 h-6 rounded-md bg-accent/15 border border-accent/30 flex items-center justify-center text-accent font-bold text-[11px] shrink-0">
-                                {{ strtoupper(substr($joinedCommunity->name, 0, 1)) }}
-                            </span>
+                            <x-avatar :src="$joinedCommunity->avatar_url" :name="$joinedCommunity->name" size="sm" shape="rounded" />
                             <span class="truncate flex-1">t/{{ $joinedCommunity->name }}</span>
                             @if ($joinedCommunity->isPrivate())
                                 <svg class="w-3 h-3 text-ink-muted shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -155,10 +153,9 @@
             <div x-show="popularOpen" x-transition.opacity.duration.150ms class="space-y-0.5">
                 @forelse ($popularCommunities as $popularCommunity)
                     <a href="{{ route('communities.show', $popularCommunity) }}"
+                       data-hover-community="{{ $popularCommunity->slug }}"
                        class="nav-hover-gold flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors {{ $currentCommunityId === $popularCommunity->id ? 'bg-accent/15 text-accent font-semibold' : 'text-ink' }}">
-                        <span class="w-6 h-6 rounded-md bg-accent/15 border border-accent/30 flex items-center justify-center text-accent font-bold text-[11px] shrink-0">
-                            {{ strtoupper(substr($popularCommunity->name, 0, 1)) }}
-                        </span>
+                        <x-avatar :src="$popularCommunity->avatar_url" :name="$popularCommunity->name" size="sm" shape="rounded" />
                         <div class="min-w-0 flex-1">
                             <div class="truncate font-medium">t/{{ $popularCommunity->name }}</div>
                             <div class="font-mono text-[10px] text-ink-muted tabular-nums">

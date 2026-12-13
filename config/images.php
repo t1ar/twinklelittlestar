@@ -11,4 +11,13 @@ return [
     'thumb_max_edge' => 480,
     'webp_quality' => 80,
     'post_throttle_per_minute' => 10,
+
+    // Profile & community branding (VPS-optimized)
+    'avatar_size' => 256,
+    'banner_width' => 1200,
+    'banner_height' => 300,
+    'profile_media_max_upload_kb' => 2048,
+    'profile_media_max_megapixels' => 12,
+    'profile_media_webp_quality' => 78,
+    'media_upload_throttle_per_minute' => 10,
 ];

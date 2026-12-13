@@ -13,12 +13,23 @@
             <div class="text-xs text-ink-muted flex flex-wrap items-center gap-1.5">
                 @if ($showCommunity)
                     <a href="{{ route('communities.show', $post->community) }}"
-                       class="px-2.5 py-0.5 rounded-full bg-surface-alt border border-hairline/20 text-accent font-medium nav-hover-gold">
-                        t/{{ $post->community->name }}
+                       data-hover-community="{{ $post->community->slug }}"
+                       class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-alt border border-hairline/20 text-accent font-medium nav-hover-gold">
+                        @if ($post->community->avatar_url)
+                            <img src="{{ $post->community->avatar_url }}" alt="" class="w-3.5 h-3.5 rounded-full object-cover shrink-0">
+                        @endif
+                        <span>t/{{ $post->community->name }}</span>
                     </a>
                     <span>·</span>
                 @endif
-                <span class="text-ink">by {{ $post->user->name }}</span>
+                <a href="{{ route('users.show', $post->user) }}"
+                   data-hover-user="{{ $post->user->username }}"
+                   class="inline-flex items-center gap-1.5 text-ink hover:text-accent transition-colors">
+                    @if ($post->user->avatar_url)
+                        <img src="{{ $post->user->avatar_url }}" alt="" class="w-4 h-4 rounded-full object-cover shrink-0">
+                    @endif
+                    <span>by {{ $post->user->name }}</span>
+                </a>
                 @if ($authorBadge)
                     <x-role-badge :is-admin="$authorBadge['is_admin']" :roles="$authorBadge['roles']" />
                 @endif
@@ -78,12 +89,23 @@
                 <div class="text-xs text-ink-muted mb-2 flex flex-wrap items-center gap-1.5">
                     @if ($showCommunity)
                         <a href="{{ route('communities.show', $post->community) }}"
-                           class="px-2.5 py-0.5 rounded-full bg-surface-alt border border-hairline/20 text-accent font-medium nav-hover-gold">
-                            t/{{ $post->community->name }}
+                           data-hover-community="{{ $post->community->slug }}"
+                           class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-alt border border-hairline/20 text-accent font-medium nav-hover-gold">
+                            @if ($post->community->avatar_url)
+                                <img src="{{ $post->community->avatar_url }}" alt="" class="w-3.5 h-3.5 rounded-full object-cover shrink-0">
+                            @endif
+                            <span>t/{{ $post->community->name }}</span>
                         </a>
                         <span>·</span>
                     @endif
-                    <span class="text-ink">by {{ $post->user->name }}</span>
+                    <a href="{{ route('users.show', $post->user) }}"
+                       data-hover-user="{{ $post->user->username }}"
+                       class="inline-flex items-center gap-1.5 text-ink hover:text-accent transition-colors">
+                        @if ($post->user->avatar_url)
+                            <img src="{{ $post->user->avatar_url }}" alt="" class="w-4 h-4 rounded-full object-cover shrink-0">
+                        @endif
+                        <span>by {{ $post->user->name }}</span>
+                    </a>
                     @if ($authorBadge)
                         <x-role-badge :is-admin="$authorBadge['is_admin']" :roles="$authorBadge['roles']" />
                     @endif
@@ -101,22 +123,6 @@
                         </p>
                     @endif
                 </a>
-
-                <div class="mt-3.5 pt-3 border-t border-hairline/15 flex items-center justify-between gap-3 text-xs text-ink-muted">
-                    <div class="flex items-center gap-3">
-                        <x-vote-control
-                            :action="route('posts.vote', $post)"
-                            :score="$post->score ?? 0"
-                            :user-vote="$userVote"
-                            :can-vote="$canVote" />
-                        <a href="{{ route('posts.show', $post) }}" class="font-mono tabular-nums hover:text-accent transition-colors">
-                            {{ $post->comments_count ?? 0 }} comments
-                        </a>
-                    </div>
-                    <a href="{{ route('posts.show', $post) }}" class="font-medium text-ink-muted hover:text-accent transition-colors">
-                        Open discussion →
-                    </a>
-                </div>
             </div>
 
             @if ($post->images->isNotEmpty())
@@ -138,6 +144,22 @@
                     @endif
                 </button>
             @endif
+        </div>
+
+        <div class="mt-3.5 pt-3 border-t border-hairline/15 flex items-center justify-between gap-3 text-xs text-ink-muted">
+            <div class="flex items-center gap-3">
+                <x-vote-control
+                    :action="route('posts.vote', $post)"
+                    :score="$post->score ?? 0"
+                    :user-vote="$userVote"
+                    :can-vote="$canVote" />
+                <a href="{{ route('posts.show', $post) }}" class="font-mono tabular-nums hover:text-accent transition-colors">
+                    {{ $post->comments_count ?? 0 }} comments
+                </a>
+            </div>
+            <a href="{{ route('posts.show', $post) }}" class="font-medium text-ink-muted hover:text-accent transition-colors">
+                Open discussion →
+            </a>
         </div>
     @endif
 </article>
