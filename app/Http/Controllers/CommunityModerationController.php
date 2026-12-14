@@ -4,10 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Community;
 use App\Models\CommunityBan;
+use App\Models\CommunityFlair;
 use App\Models\CommunityJoinRequest;
+use App\Models\CommunityLink;
 use App\Models\CommunityRole;
+use App\Models\CommunityRule;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\ContentModerationService;
+use App\Services\DeveloperAuditService;
 use App\Services\NotificationService;
 use App\Services\ProfileMediaService;
 use Carbon\Carbon;
@@ -24,6 +29,7 @@ class CommunityModerationController extends Controller
 
         $isAdmin = $community->isAdmin($user);
         $isCreator = $community->isCreator($user);
+        $isDeveloper = $user->isDeveloper();
         $canKick = $community->hasPermission($user, 'kick_members');
         $canBan = $community->hasPermission($user, 'ban_members');
         $canManageRequests = $community->hasPermission($user, 'manage_join_requests');
@@ -32,6 +38,9 @@ class CommunityModerationController extends Controller
         $allowedTabs = array_values(array_filter([
             $isAdmin ? 'settings' : null,
             $isAdmin ? 'roles' : null,
+            $isAdmin ? 'rules' : null,
+            $isAdmin ? 'links' : null,
+            $isAdmin ? 'flairs' : null,
             ($isAdmin || $canKick || $canBan) ? 'members' : null,
             $canManageRequests ? 'requests' : null,
             $canApprovePosts ? 'queue' : null,
@@ -43,6 +52,9 @@ class CommunityModerationController extends Controller
             : ($allowedTabs[0] ?? 'members');
 
         $roles = $community->roles()->withCount('users')->get();
+        $rules = $isAdmin ? $community->rules()->get() : collect();
+        $links = $isAdmin ? $community->links()->get() : collect();
+        $flairs = $isAdmin ? $community->flairs()->withCount('posts')->get() : collect();
 
         $members = ($isAdmin || $canKick || $canBan)
             ? $community->members()->orderBy('name')->get()
@@ -70,11 +82,15 @@ class CommunityModerationController extends Controller
             'activeTab',
             'isAdmin',
             'isCreator',
+            'isDeveloper',
             'canKick',
             'canBan',
             'canManageRequests',
             'canApprovePosts',
             'roles',
+            'rules',
+            'links',
+            'flairs',
             'members',
             'badgesByUser',
             'activeBans',
@@ -83,20 +99,34 @@ class CommunityModerationController extends Controller
         ));
     }
 
-    public function updateSettings(Request $request, Community $community, NotificationService $notifications, ProfileMediaService $media)
+    public function updateSettings(Request $request, Community $community, NotificationService $notifications, ProfileMediaService $media, DeveloperAuditService $audit, ContentModerationService $moderation)
     {
         $user = $request->user();
+        $wasRegular = $community->isRegularAdmin($user);
         abort_unless($community->isAdmin($user), 403);
 
         $data = $request->validate([
             'description' => ['nullable', 'string', 'max:500'],
             'visibility' => ['required', 'in:public,private'],
             'require_post_approval' => ['nullable', 'boolean'],
+            'chat_enabled' => ['nullable', 'boolean'],
+            'require_post_flair' => ['nullable', 'boolean'],
             'avatar' => ProfileMediaService::imageRules(),
             'banner' => ProfileMediaService::imageRules(),
             'remove_avatar' => ['nullable', 'boolean'],
             'remove_banner' => ['nullable', 'boolean'],
         ]);
+
+        $moderation->assertAllowed(
+            [$data['description'] ?? ''],
+            array_values(array_filter([$request->file('avatar'), $request->file('banner')])),
+            'description',
+            [
+                'user_id' => $user->id,
+                'community_id' => $community->id,
+                'content_type' => 'community',
+            ]
+        );
 
         $avatarPath = $community->avatar;
         $bannerPath = $community->banner;
@@ -127,14 +157,22 @@ class CommunityModerationController extends Controller
 
         $wasApprovalEnabled = (bool) $community->require_post_approval;
         $newApprovalEnabled = (bool) ($data['require_post_approval'] ?? false);
+        $newChatEnabled = $request->has('chat_enabled')
+            ? $request->boolean('chat_enabled')
+            : (bool) $community->chat_enabled;
+        $newRequireFlair = $request->has('require_post_flair')
+            ? $request->boolean('require_post_flair')
+            : (bool) $community->require_post_flair;
 
         $autoApprovedPosts = collect();
 
-        DB::transaction(function () use ($community, $data, $avatarPath, $bannerPath, $wasApprovalEnabled, $newApprovalEnabled, $user, &$autoApprovedPosts) {
+        DB::transaction(function () use ($community, $data, $avatarPath, $bannerPath, $wasApprovalEnabled, $newApprovalEnabled, $newChatEnabled, $newRequireFlair, $user, &$autoApprovedPosts) {
             $community->update([
                 'description' => $data['description'] ?? null,
                 'visibility' => $data['visibility'],
                 'require_post_approval' => $newApprovalEnabled,
+                'chat_enabled' => $newChatEnabled,
+                'require_post_flair' => $newRequireFlair,
                 'avatar' => $avatarPath,
                 'banner' => $bannerPath,
             ]);
@@ -162,14 +200,29 @@ class CommunityModerationController extends Controller
             $notifications->postApproved($approvedPost, $user);
         }
 
+        $audit->logIfSudo(
+            $user,
+            $community,
+            $wasRegular,
+            'sudo.community.settings_updated',
+            'community',
+            $community->id,
+            "t/{$community->name}",
+            [
+                'visibility' => $community->visibility,
+                'require_post_approval' => $community->require_post_approval,
+            ]
+        );
+
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'settings'])
             ->with('status', 'Community settings updated.');
     }
 
-    public function updateMedia(Request $request, Community $community, ProfileMediaService $media)
+    public function updateMedia(Request $request, Community $community, ProfileMediaService $media, DeveloperAuditService $audit, ContentModerationService $moderation)
     {
         $user = $request->user();
+        $wasRegular = $community->isRegularAdmin($user);
         abort_unless($community->isAdmin($user), 403);
 
         $request->validate([
@@ -178,6 +231,17 @@ class CommunityModerationController extends Controller
             'remove_avatar' => ['nullable', 'boolean'],
             'remove_banner' => ['nullable', 'boolean'],
         ]);
+
+        $moderation->assertAllowed(
+            [],
+            array_values(array_filter([$request->file('avatar'), $request->file('banner')])),
+            'avatar',
+            [
+                'user_id' => $user->id,
+                'community_id' => $community->id,
+                'content_type' => 'community',
+            ]
+        );
 
         if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
             $media->delete($community->avatar);
@@ -205,53 +269,78 @@ class CommunityModerationController extends Controller
 
         $community->save();
 
+        $audit->logIfSudo($user, $community, $wasRegular, 'sudo.community.media_updated', 'community', $community->id, "t/{$community->name}");
+
         return back()->with('status', 'Community branding updated.');
     }
 
-    public function storeRole(Request $request, Community $community)
+    public function storeRole(Request $request, Community $community, DeveloperAuditService $audit)
     {
-        abort_unless($community->isAdmin($request->user()), 403);
+        $actor = $request->user();
+        $wasRegular = $community->isRegularAdmin($actor);
+        abort_unless($community->isAdmin($actor), 403);
 
         $data = $this->validateRole($request, $community);
 
-        $community->roles()->create($data);
+        $role = $community->roles()->create($data);
+
+        $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.role.created', 'community_role', $role->id, $role->name);
 
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'roles'])
             ->with('status', 'Role created.');
     }
 
-    public function updateRole(Request $request, Community $community, CommunityRole $role)
+    public function updateRole(Request $request, Community $community, CommunityRole $role, DeveloperAuditService $audit)
     {
-        abort_unless($community->isAdmin($request->user()), 403);
+        $actor = $request->user();
+        $wasRegular = $community->isRegularAdmin($actor);
+        abort_unless($community->isAdmin($actor), 403);
         abort_unless($role->community_id === $community->id, 404);
 
         $data = $this->validateRole($request, $community, $role);
 
         $role->update($data);
 
+        $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.role.updated', 'community_role', $role->id, $role->name);
+
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'roles'])
             ->with('status', 'Role updated.');
     }
 
-    public function destroyRole(Request $request, Community $community, CommunityRole $role)
+    public function destroyRole(Request $request, Community $community, CommunityRole $role, DeveloperAuditService $audit)
     {
-        abort_unless($community->isAdmin($request->user()), 403);
+        $actor = $request->user();
+        $wasRegular = $community->isRegularAdmin($actor);
+        abort_unless($community->isAdmin($actor), 403);
         abort_unless($role->community_id === $community->id, 404);
 
+        $roleId = $role->id;
+        $roleName = $role->name;
         $role->delete();
+
+        $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.role.deleted', 'community_role', $roleId, $roleName);
 
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'roles'])
             ->with('status', 'Role deleted.');
     }
 
-    public function syncMemberRoles(Request $request, Community $community, User $user, NotificationService $notifications)
+    public function syncMemberRoles(Request $request, Community $community, User $user, NotificationService $notifications, DeveloperAuditService $audit)
     {
         $actor = $request->user();
+        $wasRegular = $community->isRegularAdmin($actor);
         abort_unless($community->isAdmin($actor), 403);
         abort_unless($community->isMember($user), 404);
+
+        if ($user->isDeveloper() && ! $actor->isDeveloper()) {
+            abort(403, 'Cannot modify roles of a Developer.');
+        }
+
+        if ($user->isDeveloper() && $actor->id !== $user->id) {
+            abort(403, 'Cannot modify roles of another Developer.');
+        }
 
         $data = $request->validate([
             'is_admin' => ['nullable', 'boolean'],
@@ -261,15 +350,15 @@ class CommunityModerationController extends Controller
 
         $makeAdmin = (bool) ($data['is_admin'] ?? false);
 
-        if ($community->isCreator($user) && ! $makeAdmin) {
+        if ($community->isCreator($user) && ! $makeAdmin && ! $actor->isDeveloper()) {
             abort(403, 'The community creator cannot be demoted.');
         }
 
-        if ($community->isAdmin($user) && ! $makeAdmin && ! $community->isCreator($actor)) {
+        if ($community->isRegularAdmin($user) && ! $makeAdmin && ! $community->isCreator($actor) && ! $actor->isDeveloper()) {
             abort(403, 'Only the community creator can demote another Admin.');
         }
 
-        $wasAdmin = $community->isAdmin($user);
+        $wasAdmin = $community->isRegularAdmin($user);
         $oldRoleIds = DB::table('community_role_user')
             ->join('community_roles', 'community_roles.id', '=', 'community_role_user.community_role_id')
             ->where('community_roles.community_id', $community->id)
@@ -306,6 +395,17 @@ class CommunityModerationController extends Controller
                 ->all();
 
             $notifications->rolesUpdated($community, $user, $makeAdmin, $roleNames, $actor);
+
+            $audit->logIfSudo(
+                $actor,
+                $community,
+                $wasRegular,
+                'sudo.member.roles_synced',
+                'user',
+                $user->id,
+                "{$user->name} (@{$user->username})",
+                ['is_admin' => $makeAdmin, 'roles' => $roleNames]
+            );
         }
 
         return redirect()
@@ -313,9 +413,10 @@ class CommunityModerationController extends Controller
             ->with('status', "Updated roles for {$user->name}.");
     }
 
-    public function kick(Request $request, Community $community, User $user, NotificationService $notifications)
+    public function kick(Request $request, Community $community, User $user, NotificationService $notifications, DeveloperAuditService $audit)
     {
         $actor = $request->user();
+        $wasRegular = $community->hasRegularPermission($actor, 'kick_members');
         abort_unless($community->hasPermission($actor, 'kick_members'), 403);
         abort_unless($community->isMember($user), 404);
         abort_unless($community->canModerateMember($actor, $user), 403);
@@ -327,15 +428,17 @@ class CommunityModerationController extends Controller
         });
 
         $notifications->memberKicked($community, $user);
+        $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.member.kicked', 'user', $user->id, "{$user->name} (@{$user->username})");
 
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'members'])
             ->with('status', "{$user->name} was kicked from the community.");
     }
 
-    public function ban(Request $request, Community $community, User $user, NotificationService $notifications)
+    public function ban(Request $request, Community $community, User $user, NotificationService $notifications, DeveloperAuditService $audit)
     {
         $actor = $request->user();
+        $wasRegular = $community->hasRegularPermission($actor, 'ban_members');
         abort_unless($community->hasPermission($actor, 'ban_members'), 403);
         abort_unless($community->canModerateMember($actor, $user), 403);
 
@@ -369,21 +472,33 @@ class CommunityModerationController extends Controller
         });
 
         $notifications->memberBanned($community, $user, $data['reason'] ?? null, $expiresAt);
+        $audit->logIfSudo(
+            $actor,
+            $community,
+            $wasRegular,
+            'sudo.member.banned',
+            'user',
+            $user->id,
+            "{$user->name} (@{$user->username})",
+            ['duration' => $data['duration'], 'reason' => $data['reason'] ?? null]
+        );
 
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'members'])
             ->with('status', "{$user->name} was banned.");
     }
 
-    public function unban(Request $request, Community $community, User $user, NotificationService $notifications)
+    public function unban(Request $request, Community $community, User $user, NotificationService $notifications, DeveloperAuditService $audit)
     {
         $actor = $request->user();
+        $wasRegular = $community->hasRegularPermission($actor, 'ban_members');
         abort_unless($community->hasPermission($actor, 'ban_members'), 403);
 
         $deleted = $community->bans()->where('user_id', $user->id)->delete();
 
         if ($deleted > 0) {
             $notifications->memberUnbanned($community, $user);
+            $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.member.unbanned', 'user', $user->id, "{$user->name} (@{$user->username})");
         }
 
         return redirect()
@@ -391,9 +506,10 @@ class CommunityModerationController extends Controller
             ->with('status', "{$user->name} was unbanned.");
     }
 
-    public function approveJoinRequest(Request $request, Community $community, CommunityJoinRequest $joinRequest, NotificationService $notifications)
+    public function approveJoinRequest(Request $request, Community $community, CommunityJoinRequest $joinRequest, NotificationService $notifications, DeveloperAuditService $audit)
     {
         $actor = $request->user();
+        $wasRegular = $community->hasRegularPermission($actor, 'manage_join_requests');
         abort_unless($community->hasPermission($actor, 'manage_join_requests'), 403);
         abort_unless($joinRequest->community_id === $community->id, 404);
         abort_if($community->isBanned($joinRequest->user), 403, 'User is banned.');
@@ -411,15 +527,25 @@ class CommunityModerationController extends Controller
         });
 
         $notifications->joinRequestApproved($community, $joinRequest->user);
+        $audit->logIfSudo(
+            $actor,
+            $community,
+            $wasRegular,
+            'sudo.join_request.approved',
+            'user',
+            $joinRequest->user_id,
+            "{$joinRequest->user->name} (@{$joinRequest->user->username})"
+        );
 
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'requests'])
             ->with('status', 'Join request approved.');
     }
 
-    public function rejectJoinRequest(Request $request, Community $community, CommunityJoinRequest $joinRequest, NotificationService $notifications)
+    public function rejectJoinRequest(Request $request, Community $community, CommunityJoinRequest $joinRequest, NotificationService $notifications, DeveloperAuditService $audit)
     {
         $actor = $request->user();
+        $wasRegular = $community->hasRegularPermission($actor, 'manage_join_requests');
         abort_unless($community->hasPermission($actor, 'manage_join_requests'), 403);
         abort_unless($joinRequest->community_id === $community->id, 404);
 
@@ -430,15 +556,25 @@ class CommunityModerationController extends Controller
         ]);
 
         $notifications->joinRequestRejected($community, $joinRequest->user);
+        $audit->logIfSudo(
+            $actor,
+            $community,
+            $wasRegular,
+            'sudo.join_request.rejected',
+            'user',
+            $joinRequest->user_id,
+            "{$joinRequest->user->name} (@{$joinRequest->user->username})"
+        );
 
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'requests'])
             ->with('status', 'Join request rejected.');
     }
 
-    public function approvePost(Request $request, Community $community, Post $post, NotificationService $notifications)
+    public function approvePost(Request $request, Community $community, Post $post, NotificationService $notifications, DeveloperAuditService $audit)
     {
         $actor = $request->user();
+        $wasRegular = $community->hasRegularPermission($actor, 'approve_posts');
         abort_unless($community->hasPermission($actor, 'approve_posts'), 403);
         abort_unless($post->community_id === $community->id, 404);
 
@@ -450,13 +586,15 @@ class CommunityModerationController extends Controller
         ]);
 
         $notifications->postApproved($post, $actor);
+        $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.post.approved', 'post', $post->id, $post->title);
 
         return back()->with('status', 'Post approved and published.');
     }
 
-    public function rejectPost(Request $request, Community $community, Post $post, NotificationService $notifications)
+    public function rejectPost(Request $request, Community $community, Post $post, NotificationService $notifications, DeveloperAuditService $audit)
     {
         $actor = $request->user();
+        $wasRegular = $community->hasRegularPermission($actor, 'approve_posts');
         abort_unless($community->hasPermission($actor, 'approve_posts'), 403);
         abort_unless($post->community_id === $community->id, 404);
 
@@ -472,6 +610,16 @@ class CommunityModerationController extends Controller
         ]);
 
         $notifications->postRejected($post, $data['rejection_reason'] ?? null, $actor);
+        $audit->logIfSudo(
+            $actor,
+            $community,
+            $wasRegular,
+            'sudo.post.rejected',
+            'post',
+            $post->id,
+            $post->title,
+            ['reason' => $data['rejection_reason'] ?? null]
+        );
 
         return back()->with('status', 'Post rejected.');
     }
@@ -509,5 +657,335 @@ class CommunityModerationController extends Controller
         }
 
         return $result;
+    }
+
+    public function storeRule(Request $request, Community $community, ContentModerationService $moderation)
+    {
+        $user = $request->user();
+        abort_unless($community->isAdmin($user), 403);
+
+        if ($community->rules()->count() >= CommunityRule::MAX_PER_COMMUNITY) {
+            return redirect()
+                ->route('communities.manage', [$community, 'tab' => 'rules'])
+                ->withErrors(['title' => 'Maximum of '.CommunityRule::MAX_PER_COMMUNITY.' rules per community reached.']);
+        }
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $moderation->assertAllowed(
+            [$data['title'], $data['description'] ?? ''],
+            [],
+            'title',
+            ['user_id' => $user->id, 'community_id' => $community->id, 'content_type' => 'community']
+        );
+
+        $nextPos = ((int) $community->rules()->max('position')) + 1;
+
+        $community->rules()->create([
+            'title' => trim($data['title']),
+            'description' => isset($data['description']) && trim($data['description']) !== '' ? trim($data['description']) : null,
+            'position' => $nextPos,
+        ]);
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'rules'])
+            ->with('status', 'Rule added.');
+    }
+
+    public function updateRule(Request $request, Community $community, CommunityRule $rule, ContentModerationService $moderation)
+    {
+        $user = $request->user();
+        abort_unless($community->isAdmin($user), 403);
+        abort_unless($rule->community_id === $community->id, 404);
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $moderation->assertAllowed(
+            [$data['title'], $data['description'] ?? ''],
+            [],
+            'title',
+            ['user_id' => $user->id, 'community_id' => $community->id, 'content_type' => 'community']
+        );
+
+        $rule->update([
+            'title' => trim($data['title']),
+            'description' => isset($data['description']) && trim($data['description']) !== '' ? trim($data['description']) : null,
+        ]);
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'rules'])
+            ->with('status', 'Rule updated.');
+    }
+
+    public function destroyRule(Request $request, Community $community, CommunityRule $rule)
+    {
+        abort_unless($community->isAdmin($request->user()), 403);
+        abort_unless($rule->community_id === $community->id, 404);
+
+        DB::transaction(function () use ($community, $rule): void {
+            $rule->delete();
+            $community->rules()->get()->values()->each(function (CommunityRule $item, int $idx): void {
+                $item->forceFill(['position' => $idx + 1])->save();
+            });
+        });
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'rules'])
+            ->with('status', 'Rule removed.');
+    }
+
+    public function moveRule(Request $request, Community $community, CommunityRule $rule)
+    {
+        abort_unless($community->isAdmin($request->user()), 403);
+        abort_unless($rule->community_id === $community->id, 404);
+
+        $data = $request->validate([
+            'direction' => ['required', 'in:up,down'],
+        ]);
+
+        DB::transaction(function () use ($community, $rule, $data): void {
+            $ordered = $community->rules()->get()->values();
+            $idx = $ordered->search(fn (CommunityRule $r) => $r->id === $rule->id);
+            if ($idx === false) {
+                return;
+            }
+            $swapIdx = $data['direction'] === 'up' ? $idx - 1 : $idx + 1;
+            if (! isset($ordered[$swapIdx])) {
+                return;
+            }
+            $other = $ordered[$swapIdx];
+            $ordered[$idx] = $other;
+            $ordered[$swapIdx] = $rule;
+
+            $ordered->each(function (CommunityRule $item, int $pos): void {
+                $item->forceFill(['position' => $pos + 1])->save();
+            });
+        });
+
+        return redirect()->route('communities.manage', [$community, 'tab' => 'rules']);
+    }
+
+    public function storeLink(Request $request, Community $community, ContentModerationService $moderation)
+    {
+        $user = $request->user();
+        abort_unless($community->isAdmin($user), 403);
+
+        if ($community->links()->count() >= CommunityLink::MAX_PER_COMMUNITY) {
+            return redirect()
+                ->route('communities.manage', [$community, 'tab' => 'links'])
+                ->withErrors(['label' => 'Maximum of '.CommunityLink::MAX_PER_COMMUNITY.' hyperlink buttons per community reached.']);
+        }
+
+        $data = $request->validate([
+            'label' => ['required', 'string', 'max:60'],
+            'url' => ['required', 'url:http,https', 'max:500', 'regex:/^https?:\/\//i'],
+            'style' => ['required', Rule::in(array_keys(CommunityLink::STYLES))],
+        ]);
+
+        $moderation->assertAllowed(
+            [$data['label']],
+            [],
+            'label',
+            ['user_id' => $user->id, 'community_id' => $community->id, 'content_type' => 'community']
+        );
+
+        $nextPos = ((int) $community->links()->max('position')) + 1;
+
+        $community->links()->create([
+            'label' => trim($data['label']),
+            'url' => trim($data['url']),
+            'style' => $data['style'],
+            'position' => $nextPos,
+        ]);
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'links'])
+            ->with('status', 'Hyperlink button added.');
+    }
+
+    public function updateLink(Request $request, Community $community, CommunityLink $link, ContentModerationService $moderation)
+    {
+        $user = $request->user();
+        abort_unless($community->isAdmin($user), 403);
+        abort_unless($link->community_id === $community->id, 404);
+
+        $data = $request->validate([
+            'label' => ['required', 'string', 'max:60'],
+            'url' => ['required', 'url:http,https', 'max:500', 'regex:/^https?:\/\//i'],
+            'style' => ['required', Rule::in(array_keys(CommunityLink::STYLES))],
+        ]);
+
+        $moderation->assertAllowed(
+            [$data['label']],
+            [],
+            'label',
+            ['user_id' => $user->id, 'community_id' => $community->id, 'content_type' => 'community']
+        );
+
+        $link->update([
+            'label' => trim($data['label']),
+            'url' => trim($data['url']),
+            'style' => $data['style'],
+        ]);
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'links'])
+            ->with('status', 'Hyperlink button updated.');
+    }
+
+    public function destroyLink(Request $request, Community $community, CommunityLink $link)
+    {
+        abort_unless($community->isAdmin($request->user()), 403);
+        abort_unless($link->community_id === $community->id, 404);
+
+        DB::transaction(function () use ($community, $link): void {
+            $link->delete();
+            $community->links()->get()->values()->each(function (CommunityLink $item, int $idx): void {
+                $item->forceFill(['position' => $idx + 1])->save();
+            });
+        });
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'links'])
+            ->with('status', 'Hyperlink button removed.');
+    }
+
+    public function moveLink(Request $request, Community $community, CommunityLink $link)
+    {
+        abort_unless($community->isAdmin($request->user()), 403);
+        abort_unless($link->community_id === $community->id, 404);
+
+        $data = $request->validate([
+            'direction' => ['required', 'in:up,down'],
+        ]);
+
+        DB::transaction(function () use ($community, $link, $data): void {
+            $ordered = $community->links()->get()->values();
+            $idx = $ordered->search(fn (CommunityLink $l) => $l->id === $link->id);
+            if ($idx === false) {
+                return;
+            }
+            $swapIdx = $data['direction'] === 'up' ? $idx - 1 : $idx + 1;
+            if (! isset($ordered[$swapIdx])) {
+                return;
+            }
+            $other = $ordered[$swapIdx];
+            $ordered[$idx] = $other;
+            $ordered[$swapIdx] = $link;
+
+            $ordered->each(function (CommunityLink $item, int $pos): void {
+                $item->forceFill(['position' => $pos + 1])->save();
+            });
+        });
+
+        return redirect()->route('communities.manage', [$community, 'tab' => 'links']);
+    }
+
+    public function storeFlair(Request $request, Community $community, ContentModerationService $moderation)
+    {
+        $user = $request->user();
+        abort_unless($community->isAdmin($user), 403);
+
+        if ($community->flairs()->count() >= CommunityFlair::MAX_PER_COMMUNITY) {
+            return redirect()
+                ->route('communities.manage', [$community, 'tab' => 'flairs'])
+                ->withErrors(['name' => 'Maximum of '.CommunityFlair::MAX_PER_COMMUNITY.' flairs per community reached.']);
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:40'],
+            'color' => ['required', Rule::in(array_keys(CommunityRole::COLORS))],
+            'is_mod_only' => ['nullable', 'boolean'],
+        ]);
+
+        $name = trim($data['name']);
+        $duplicate = $community->flairs()->whereRaw('LOWER(name) = ?', [strtolower($name)])->exists();
+        if ($duplicate) {
+            return redirect()
+                ->route('communities.manage', [$community, 'tab' => 'flairs'])
+                ->withErrors(['name' => 'A flair with this name already exists in this community.'])
+                ->withInput();
+        }
+
+        $moderation->assertAllowed(
+            [$name],
+            [],
+            'name',
+            ['user_id' => $user->id, 'community_id' => $community->id, 'content_type' => 'community']
+        );
+
+        $nextPos = ((int) $community->flairs()->max('position')) + 1;
+
+        $community->flairs()->create([
+            'name' => $name,
+            'color' => $data['color'],
+            'is_mod_only' => $request->boolean('is_mod_only'),
+            'position' => $nextPos,
+        ]);
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'flairs'])
+            ->with('status', 'Post flair created.');
+    }
+
+    public function updateFlair(Request $request, Community $community, CommunityFlair $flair, ContentModerationService $moderation)
+    {
+        $user = $request->user();
+        abort_unless($community->isAdmin($user), 403);
+        abort_unless($flair->community_id === $community->id, 404);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:40'],
+            'color' => ['required', Rule::in(array_keys(CommunityRole::COLORS))],
+            'is_mod_only' => ['nullable', 'boolean'],
+        ]);
+
+        $name = trim($data['name']);
+        $duplicate = $community->flairs()
+            ->where('id', '!=', $flair->id)
+            ->whereRaw('LOWER(name) = ?', [strtolower($name)])
+            ->exists();
+
+        if ($duplicate) {
+            return redirect()
+                ->route('communities.manage', [$community, 'tab' => 'flairs'])
+                ->withErrors(['name' => 'A flair with this name already exists in this community.'])
+                ->withInput();
+        }
+
+        $moderation->assertAllowed(
+            [$name],
+            [],
+            'name',
+            ['user_id' => $user->id, 'community_id' => $community->id, 'content_type' => 'community']
+        );
+
+        $flair->update([
+            'name' => $name,
+            'color' => $data['color'],
+            'is_mod_only' => $request->boolean('is_mod_only'),
+        ]);
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'flairs'])
+            ->with('status', 'Post flair updated.');
+    }
+
+    public function destroyFlair(Request $request, Community $community, CommunityFlair $flair)
+    {
+        abort_unless($community->isAdmin($request->user()), 403);
+        abort_unless($flair->community_id === $community->id, 404);
+
+        $flair->delete();
+
+        return redirect()
+            ->route('communities.manage', [$community, 'tab' => 'flairs'])
+            ->with('status', 'Post flair deleted.');
     }
 }

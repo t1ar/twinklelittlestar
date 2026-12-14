@@ -21,17 +21,17 @@ class HomeAndFlowTest extends TestCase
 
         $response = $this->actingAs($user)
             ->post(route('communities.store'), [
-                'name' => 'Laravel Builders',
+                'name' => 'LaravelBuilders',
                 'description' => 'All about Laravel',
             ]);
 
-        $community = Community::where('slug', 'laravel-builders')->firstOrFail();
+        $community = Community::where('slug', 'LaravelBuilders')->firstOrFail();
         $response->assertRedirect(route('communities.show', $community));
 
         $this->assertDatabaseHas('communities', [
             'id' => $community->id,
-            'name' => 'Laravel Builders',
-            'slug' => 'laravel-builders',
+            'name' => 'LaravelBuilders',
+            'slug' => 'LaravelBuilders',
             'creator_id' => $user->id,
         ]);
 

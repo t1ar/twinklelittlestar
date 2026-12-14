@@ -6,13 +6,13 @@ use App\Models\Community;
 use App\Models\CommunityJoinRequest;
 use App\Models\Post;
 use App\Services\CommunityPresenceService;
+use App\Services\ContentModerationService;
 use App\Services\NotificationService;
 use App\Services\ProfileMediaService;
 use App\Services\RecentActivityService;
 use App\Services\VoteService;
 use App\Support\FeedViewPreference;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class CommunityController extends Controller
 {
@@ -28,22 +28,41 @@ class CommunityController extends Controller
         return view('communities.create');
     }
 
-    public function store(Request $request, ProfileMediaService $media)
+    public function store(Request $request, ProfileMediaService $media, ContentModerationService $moderation)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:3', 'max:50', 'unique:communities,name'],
+            'name' => ['required', 'string', 'min:3', 'max:50', 'regex:'.Community::NAME_REGEX, 'unique:communities,name'],
             'description' => ['nullable', 'string', 'max:500'],
             'visibility' => ['nullable', 'in:public,private'],
             'require_post_approval' => ['nullable', 'boolean'],
             'avatar' => ProfileMediaService::imageRules(),
             'banner' => ProfileMediaService::imageRules(),
+        ], [
+            'name.regex' => 'Community name must start with a letter or number and contain only letters, numbers, and underscores with no spaces (e.g., ComName).',
         ]);
 
-        $slug = Str::slug($data['name']);
+        $slug = $data['name'];
 
-        if (Community::where('slug', $slug)->exists()) {
-            return back()->withErrors(['name' => 'That name is too similar to an existing community.'])->withInput();
+        $duplicateExists = Community::query()
+            ->whereRaw('LOWER(slug) = LOWER(?)', [$slug])
+            ->orWhereRaw('LOWER(name) = LOWER(?)', [$data['name']])
+            ->exists();
+
+        if ($duplicateExists) {
+            return back()
+                ->withErrors(['name' => 'A community with that name already exists (names are case-insensitive).'])
+                ->withInput();
         }
+
+        $moderation->assertAllowed(
+            [$data['name'], $data['description'] ?? ''],
+            array_values(array_filter([$request->file('avatar'), $request->file('banner')])),
+            'description',
+            [
+                'user_id' => $request->user()->id,
+                'content_type' => 'community',
+            ]
+        );
 
         $community = Community::create([
             'name' => $data['name'],
@@ -97,12 +116,18 @@ class CommunityController extends Controller
         $canManage = $community->hasAnyModPermission($user);
         $canCreatePost = $community->canCreatePost($user);
         $canVote = $community->canVote($user);
+        $canAccessChat = $community->canAccessChat($user);
 
         $joinRequest = null;
         $posts = null;
         $myUnapprovedPosts = collect();
         $badgesByUser = [];
         $postVotes = [];
+        $rules = collect();
+        $links = collect();
+        $staff = ['owner' => null, 'admins' => collect(), 'moderators' => collect()];
+        $flairs = collect();
+        $activeFlair = null;
 
         if (! $canViewContent) {
             if ($user !== null) {
@@ -113,12 +138,26 @@ class CommunityController extends Controller
             $recentActivity->recordCommunity($request, $community);
             $onlineCount = $presence->touch($request, $community);
 
-            $posts = $community->posts()
+            $rules = $community->rules()->get();
+            $links = $community->links()->get();
+            $staff = $community->staffHierarchy();
+            $flairs = $community->flairs()->get();
+
+            if ($request->filled('flair')) {
+                $activeFlair = $flairs->firstWhere('id', (int) $request->query('flair'));
+            }
+
+            $postsQuery = $community->posts()
                 ->approved()
-                ->with(['user', 'images'])
+                ->with(['user', 'images', 'flair'])
                 ->withCount('comments')
-                ->latest()
-                ->paginate(15);
+                ->latest();
+
+            if ($activeFlair !== null) {
+                $postsQuery->where('flair_id', $activeFlair->id);
+            }
+
+            $posts = $postsQuery->paginate(15)->withQueryString();
 
             if ($user !== null) {
                 $myUnapprovedPosts = $community->posts()
@@ -150,12 +189,18 @@ class CommunityController extends Controller
             'canManage',
             'canCreatePost',
             'canVote',
+            'canAccessChat',
             'joinRequest',
             'myUnapprovedPosts',
             'badgesByUser',
             'postVotes',
             'onlineCount',
             'viewMode',
+            'rules',
+            'links',
+            'staff',
+            'flairs',
+            'activeFlair',
         ));
     }
 
@@ -178,7 +223,7 @@ class CommunityController extends Controller
             return back();
         }
 
-        if ($community->isPrivate()) {
+        if ($community->isPrivate() && ! $user->isDeveloper()) {
             CommunityJoinRequest::updateOrCreate(
                 ['community_id' => $community->id, 'user_id' => $user->id],
                 ['status' => 'pending', 'reviewed_by' => null, 'reviewed_at' => null]

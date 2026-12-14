@@ -10,6 +10,14 @@
     $displayName = $user->name ?? 'User';
     $initials = strtoupper(substr(trim($displayName), 0, 1) ?: 'T');
     $avatarUrl = $user?->avatar_url;
+    $routeCommunity = request()->route('community');
+    $routePost = request()->route('post');
+    $contextCommunity = $routeCommunity instanceof \App\Models\Community
+        ? $routeCommunity
+        : ($routePost instanceof \App\Models\Post ? $routePost->community : null);
+    $createPostUrl = $contextCommunity
+        ? route('posts.create.global', ['community' => $contextCommunity->slug])
+        : route('posts.create.global');
 @endphp
 
 <div class="min-h-[100dvh] w-full bg-canvas text-ink relative flex flex-col">
@@ -40,36 +48,110 @@
                     <svg class="w-5 h-5 text-accent shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>
                     </svg>
-                    <span class="logo-twinkle text-2xl sm:text-[26px] text-ink-strong text-glow">
+                    <span class="logo-twinkle text-2xl sm:text-[26px] text-ink-strong text-glow translate-y-[0.2em]">
                         Twinkle
                     </span>
                 </a>
             </div>
 
             <!-- Centered Pill Search -->
-            <div class="hidden md:block flex-1 max-w-md mx-auto">
-                <div class="home-search-wrap relative w-full rounded-full bg-surface-alt border border-hairline/20 focus-within:border-accent transition-colors">
-                    <input type="text" id="searchFeedInputDesktop" placeholder="Search communities and posts..."
-                        class="home-search-input w-full bg-transparent border-0 text-ink-strong placeholder-ink-muted text-sm pl-4 pr-10 py-1.5 rounded-full focus:outline-none focus:ring-0">
-                    <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-accent">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <circle cx="10.5" cy="10.5" r="6.5"/>
-                            <path stroke-linecap="round" d="M15.5 15.5L20 20"/>
-                        </svg>
-                    </span>
+            <div class="hidden md:block flex-1 max-w-md mx-auto relative"
+                 data-global-search-root
+                 data-suggest-url="{{ route('search.suggest') }}"
+                 data-search-url="{{ route('search.index') }}">
+                <form action="{{ route('search.index') }}" method="GET" role="search" class="home-search-wrap relative w-full rounded-full bg-surface-alt border border-hairline/20 focus-within:border-accent transition-colors flex items-center">
+                    <input type="search"
+                           name="q"
+                           id="searchFeedInputDesktop"
+                           data-global-search-input
+                           value="{{ request()->routeIs('search.index') ? request('q') : '' }}"
+                           placeholder="Search communities, users, posts..."
+                           autocomplete="off"
+                           aria-label="Search communities, users, and posts"
+                           class="home-search-input w-full bg-transparent border-0 text-ink-strong placeholder-ink-muted text-sm pl-4 pr-20 py-1.5 rounded-full focus:outline-none focus:ring-0">
+                    <div class="absolute inset-y-0 right-2.5 flex items-center gap-1.5">
+                        <button type="button"
+                                data-global-search-clear
+                                aria-label="Clear search"
+                                class="hidden w-5 h-5 rounded-full text-ink-muted hover:text-ink-strong flex items-center justify-center text-sm leading-none cursor-pointer">&times;</button>
+                        <kbd class="hidden lg:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono text-ink-muted bg-surface border border-hairline/25 rounded">/</kbd>
+                        <button type="submit" aria-label="Submit search" class="p-1 text-accent hover:text-accent-soft cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="10.5" cy="10.5" r="6.5"/>
+                                <path stroke-linecap="round" d="M15.5 15.5L20 20"/>
+                            </svg>
+                        </button>
+                    </div>
+                </form>
+
+                <div data-global-search-dropdown
+                     role="listbox"
+                     aria-label="Search suggestions"
+                     class="hidden dropdown-elevated absolute left-0 right-0 mt-2 rounded-xl border border-hairline/25 z-50 overflow-hidden shadow-xl max-h-[75vh] overflow-y-auto">
                 </div>
             </div>
 
-            <!-- Right Actions: Create, Notifications, Profile -->
-            <div class="flex items-center gap-2 shrink-0">
+            <!-- Right Actions: Search (mobile), Create, Notifications, Profile -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button"
+                        id="mobileSearchToggle"
+                        aria-label="Open search"
+                        class="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-accent nav-hover-gold transition-colors cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="10.5" cy="10.5" r="6.5"/>
+                        <path stroke-linecap="round" d="M15.5 15.5L20 20"/>
+                    </svg>
+                </button>
                 @auth
-                    <a href="{{ route('communities.create') }}"
-                       class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold btn-glow">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                        </svg>
-                        <span>Create</span>
-                    </a>
+                    <div class="relative">
+                        <button type="button"
+                                id="createMenuBtn"
+                                aria-label="Create post or community"
+                                aria-haspopup="menu"
+                                aria-expanded="false"
+                                class="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold btn-glow cursor-pointer">
+                            <svg class="w-4 h-4 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                            </svg>
+                            <span class="hidden sm:inline">Create</span>
+                            <svg class="hidden sm:inline w-3 h-3 opacity-80" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
+                            </svg>
+                        </button>
+
+                        <div id="createDropdown"
+                             role="menu"
+                             aria-label="Create menu"
+                             class="hidden dropdown-elevated absolute right-0 mt-2 w-60 max-w-[calc(100vw-1rem)] rounded-xl py-1.5 z-50 border border-hairline/25 overflow-hidden shadow-xl">
+                            <a href="{{ $createPostUrl }}"
+                               role="menuitem"
+                               class="flex items-start gap-3 px-3.5 py-2.5 nav-hover-gold transition-colors">
+                                <span class="w-7 h-7 rounded-lg bg-surface-alt border border-hairline/25 flex items-center justify-center text-accent shrink-0 mt-0.5">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                </span>
+                                <span class="min-w-0">
+                                    <span class="block text-xs font-semibold text-ink-strong">Create Post</span>
+                                    <span class="block text-[11px] text-ink-muted">Share text, links, or images</span>
+                                </span>
+                            </a>
+
+                            <a href="{{ route('communities.create') }}"
+                               role="menuitem"
+                               class="flex items-start gap-3 px-3.5 py-2.5 nav-hover-gold transition-colors">
+                                <span class="w-7 h-7 rounded-lg bg-surface-alt border border-hairline/25 flex items-center justify-center text-accent shrink-0 mt-0.5">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/>
+                                    </svg>
+                                </span>
+                                <span class="min-w-0">
+                                    <span class="block text-xs font-semibold text-ink-strong">Create Community</span>
+                                    <span class="block text-[11px] text-ink-muted">Start a new space (t/name)</span>
+                                </span>
+                            </a>
+                        </div>
+                    </div>
 
                     <!-- Notifications -->
                     <div class="relative">
@@ -85,7 +167,7 @@
                             </span>
                         </button>
 
-                        <div id="notifDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-80 max-w-[90vw] rounded-xl p-3.5 z-50 text-xs border border-hairline/25">
+                        <div id="notifDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-80 max-w-[calc(100vw-1rem)] rounded-xl p-3.5 z-50 text-xs border border-hairline/25">
                             <div class="flex items-center justify-between pb-2 mb-2 border-b border-hairline/20">
                                 <p class="font-semibold text-ink-strong">Notifications</p>
                                 <form method="POST" action="{{ route('notifications.read-all') }}">
@@ -157,7 +239,7 @@
                             @endif
                         </button>
 
-                        <div id="profileDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-56 rounded-xl py-1.5 z-50 text-xs border border-hairline/25 overflow-hidden">
+                        <div id="profileDropdown" class="hidden dropdown-elevated absolute right-0 mt-2 w-56 max-w-[calc(100vw-1rem)] rounded-xl py-1.5 z-50 text-xs border border-hairline/25 overflow-hidden">
                             <a href="{{ route('users.show', $user) }}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-ink-strong nav-hover-gold">
                                 <span class="w-7 h-7 rounded-full overflow-hidden bg-accent/15 border border-accent/40 flex items-center justify-center text-accent font-bold text-[11px] shrink-0">
                                     @if ($avatarUrl)
@@ -167,7 +249,10 @@
                                     @endif
                                 </span>
                                 <div class="min-w-0">
-                                    <p class="font-semibold truncate">{{ $displayName }}</p>
+                                    <div class="flex items-center gap-1.5">
+                                        <p class="font-semibold truncate">{{ $displayName }}</p>
+                                        <x-role-badge :is-developer="$user->isDeveloper()" />
+                                    </div>
                                     <p class="font-mono text-[11px] text-ink-muted truncate">{{ '@' . $cleanUsername }}</p>
                                 </div>
                             </a>
@@ -199,6 +284,15 @@
                                     </svg>
                                 </span>
                             </button>
+
+                            @if ($user->isDeveloper())
+                                <a href="{{ route('dev.index') }}" class="flex items-center justify-between px-3.5 py-2.5 text-cyan-300 badge-role-dev-link nav-hover-gold font-semibold">
+                                    <span>Dev Console</span>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 7l5 5-5 5M12 17h6"/>
+                                    </svg>
+                                </a>
+                            @endif
 
                             <a href="{{ route('settings') }}" class="flex items-center justify-between px-3.5 py-2.5 text-ink-strong nav-hover-gold">
                                 <span>Settings</span>
@@ -232,12 +326,62 @@
         </div>
     </header>
 
+    <!-- Mobile Search Overlay -->
+    <div id="mobileSearchOverlay"
+         role="dialog"
+         aria-modal="true"
+         aria-label="Search Twinkle"
+         class="hidden md:hidden fixed inset-0 z-50 bg-canvas/85 backdrop-blur-sm p-4">
+        <div class="max-w-lg mx-auto space-y-2"
+             data-global-search-root
+             data-suggest-url="{{ route('search.suggest') }}"
+             data-search-url="{{ route('search.index') }}">
+            <div class="flex items-center gap-2">
+                <form action="{{ route('search.index') }}" method="GET" role="search" class="flex-1 home-search-wrap relative rounded-full bg-surface border border-hairline/30 focus-within:border-accent transition-colors flex items-center">
+                    <input type="search"
+                           name="q"
+                           id="searchFeedInputMobile"
+                           data-global-search-input
+                           value="{{ request()->routeIs('search.index') ? request('q') : '' }}"
+                           placeholder="Search communities, users, posts..."
+                           autocomplete="off"
+                           aria-label="Search communities, users, and posts"
+                           class="w-full bg-transparent border-0 text-ink-strong placeholder-ink-muted text-sm pl-4 pr-16 py-2.5 rounded-full focus:outline-none focus:ring-0">
+                    <div class="absolute inset-y-0 right-2.5 flex items-center gap-1">
+                        <button type="button"
+                                data-global-search-clear
+                                aria-label="Clear search"
+                                class="hidden w-6 h-6 rounded-full text-ink-muted hover:text-ink-strong flex items-center justify-center text-base leading-none cursor-pointer">&times;</button>
+                        <button type="submit" aria-label="Submit search" class="p-1.5 text-accent cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="10.5" cy="10.5" r="6.5"/>
+                                <path stroke-linecap="round" d="M15.5 15.5L20 20"/>
+                            </svg>
+                        </button>
+                    </div>
+                </form>
+                <button type="button"
+                        id="closeMobileSearchBtn"
+                        aria-label="Close search"
+                        class="min-h-[44px] px-3 rounded-lg bg-surface border border-hairline/25 text-xs font-semibold text-ink-strong cursor-pointer">
+                    Cancel
+                </button>
+            </div>
+
+            <div data-global-search-dropdown
+                 role="listbox"
+                 aria-label="Search suggestions"
+                 class="hidden dropdown-elevated rounded-xl border border-hairline/25 overflow-hidden shadow-xl max-h-[75vh] overflow-y-auto">
+            </div>
+        </div>
+    </div>
+
     <!-- Mobile Slide-Over Drawer Backdrop -->
     <div id="mobileSidebarBackdrop" class="hidden fixed inset-0 z-40 bg-canvas/75 backdrop-blur-xs lg:hidden"></div>
 
     <!-- Mobile Slide-Over Drawer (hidden on desktop) -->
     <aside id="homeSidebar"
-        class="lg:hidden fixed top-0 left-0 z-50 h-screen w-64 -translate-x-full transition-transform duration-200 ease-out bg-surface border-r border-hairline/20 overflow-y-auto no-scrollbar">
+        class="lg:hidden fixed top-0 left-0 z-50 h-[100dvh] w-64 -translate-x-full transition-transform duration-200 ease-out bg-surface border-r border-hairline/20 overflow-y-auto no-scrollbar">
         <x-sidebar-nav
             :active="$active"
             :joined-communities="$sidebarJoinedCommunities ?? collect()"
@@ -258,53 +402,10 @@
         </aside>
 
         <!-- MAIN CONTENT -->
-        <main class="flex-1 min-w-0 pb-20 lg:pb-10">
+        <main class="flex-1 min-w-0 {{ request()->routeIs('messages.*') ? 'pb-0' : 'pb-20 sm:pb-12' }}">
             {{ $slot }}
         </main>
     </div>
-
-    <!-- MOBILE STICKY BOTTOM NAV -->
-    <nav aria-label="Mobile navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-hairline/20 px-2 py-1 grid grid-cols-5 gap-1">
-        <a href="{{ route('home') }}"
-           class="min-h-[44px] flex flex-col items-center justify-center rounded-lg text-[10px] font-medium {{ ($active === 'home' || request()->routeIs('home')) ? 'text-accent' : 'text-ink-muted' }}">
-            <svg class="w-5 h-5 mb-0.5" fill="{{ ($active === 'home' || request()->routeIs('home')) ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/>
-            </svg>
-            <span>Home</span>
-        </a>
-
-        <a href="{{ route('communities.index') }}"
-           class="min-h-[44px] flex flex-col items-center justify-center rounded-lg text-[10px] font-medium {{ ($active === 'communities' || request()->routeIs('communities.*')) ? 'text-accent' : 'text-ink-muted' }}">
-            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-            </svg>
-            <span>Explore</span>
-        </a>
-
-        <a href="{{ auth()->check() ? route('communities.create') : route('login') }}"
-           class="min-h-[44px] flex flex-col items-center justify-center rounded-lg bg-accent text-accent-ink text-[10px] font-bold">
-            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-            </svg>
-            <span>Create</span>
-        </a>
-
-        <a href="{{ auth()->check() ? route('notifications.index') : route('login') }}"
-           class="min-h-[44px] flex flex-col items-center justify-center rounded-lg text-[10px] font-medium {{ ($active === 'notifications' || request()->routeIs('notifications.*')) ? 'text-accent' : 'text-ink-muted' }}">
-            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 01-6 0"/>
-            </svg>
-            <span>Alerts</span>
-        </a>
-
-        <a href="{{ auth()->check() ? route('profile.edit') : route('login') }}"
-           class="min-h-[44px] flex flex-col items-center justify-center rounded-lg text-[10px] font-medium {{ ($active === 'profile' || request()->routeIs('profile.*')) ? 'text-accent' : 'text-ink-muted' }}">
-            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-            </svg>
-            <span>Profile</span>
-        </a>
-    </nav>
 
     @auth
         <!-- Display Mode Modal -->
@@ -434,6 +535,34 @@
          class="hidden fixed z-50 w-80 max-w-[90vw] panel-elevated rounded-xl border border-hairline/25 overflow-hidden shadow-2xl pointer-events-auto"></div>
 
     @auth
+        <script>
+            (function () {
+                const page = window.__TWINKLE_MESSENGER_PAGE__ || {};
+                window.__TWINKLE_MESSENGER__ = {
+                    isMessagesPage: @js(request()->routeIs('messages.*')),
+                    initialUnreadCount: typeof page.initialUnreadCount === 'number' ? page.initialUnreadCount : @js((int) ($navUnreadMessagesCount ?? 0)),
+                    initialConversations: Array.isArray(page.initialConversations) ? page.initialConversations : [],
+                    initialConversationId: page.initialConversationId || null,
+                    endpoints: {
+                        messagesIndex: @js(route('messages.index')),
+                        summary: @js(route('messages.summary')),
+                        conversations: @js(route('messages.conversations')),
+                        searchUsers: @js(route('messages.users.search')),
+                        startDirect: @js(url('/messages/direct/__USERNAME__')),
+                        openCommunity: @js(url('/messages/community/__SLUG__')),
+                        conversationMessages: @js(url('/messages/conversations/__ID__/messages')),
+                        conversationStore: @js(url('/messages/conversations/__ID__/messages')),
+                        deleteMessage: @js(url('/messages/__ID__')),
+                        blockUser: @js(url('/users/__USERNAME__/block')),
+                    },
+                };
+            })();
+        </script>
+
+        @if (! request()->routeIs('messages.*'))
+            <x-chat-drawer :initial-unread="$navUnreadMessagesCount ?? 0" />
+        @endif
+
         <!-- Media Crop & Adjust Modal -->
         <div id="mediaCropperModal"
              role="dialog"

@@ -1,13 +1,30 @@
 @props([
     'viewMode' => 'compact',
     'showMobileCreateCommunity' => false,
+    'showFeedTabs' => false,
+    'activeFeed' => 'latest',
 ])
 
 <div class="panel-elevated rounded-xl border border-hairline/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-1.5">
-        <span class="px-3 py-1.5 rounded-lg bg-accent text-accent-ink text-xs font-bold">
-            Latest
-        </span>
+        @if ($showFeedTabs)
+            <a href="{{ request()->fullUrlWithQuery(['feed' => null, 'page' => null]) }}"
+               aria-current="{{ $activeFeed !== 'followed' ? 'page' : 'false' }}"
+               class="px-3 py-1.5 rounded-lg text-xs transition-colors {{ $activeFeed !== 'followed' ? 'bg-accent text-accent-ink font-bold' : 'bg-surface-alt border border-hairline/20 text-ink-muted hover:text-ink-strong font-medium' }}">
+                Latest
+            </a>
+            @auth
+                <a href="{{ request()->fullUrlWithQuery(['feed' => 'followed', 'page' => null]) }}"
+                   aria-current="{{ $activeFeed === 'followed' ? 'page' : 'false' }}"
+                   class="px-3 py-1.5 rounded-lg text-xs transition-colors {{ $activeFeed === 'followed' ? 'bg-accent text-accent-ink font-bold' : 'bg-surface-alt border border-hairline/20 text-ink-muted hover:text-ink-strong font-medium' }}">
+                    Followed
+                </a>
+            @endauth
+        @else
+            <span class="px-3 py-1.5 rounded-lg bg-accent text-accent-ink text-xs font-bold">
+                Latest
+            </span>
+        @endif
     </div>
 
     <div class="flex items-center gap-2">

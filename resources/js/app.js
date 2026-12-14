@@ -1,6 +1,9 @@
 import Alpine from 'alpinejs';
+import { registerMessengerStore } from './messages';
 
 window.Alpine = Alpine;
+
+registerMessengerStore(Alpine);
 
 Alpine.data('voteControl', ({ url, initialScore, initialVote }) => ({
     score: Number(initialScore) || 0,

@@ -66,14 +66,14 @@ class ProfilesBannersAndHoverCardsTest extends TestCase
 
         $this->actingAs($creator)
             ->post(route('communities.store'), [
-                'name' => 'Cosmic Arts',
+                'name' => 'CosmicArts',
                 'description' => 'Space art & design',
                 'avatar' => UploadedFile::fake()->image('comm_avatar.jpg', 600, 600),
                 'banner' => UploadedFile::fake()->image('comm_banner.jpg', 1600, 500),
             ])
             ->assertRedirect();
 
-        $community = Community::where('slug', 'cosmic-arts')->firstOrFail();
+        $community = Community::where('slug', 'CosmicArts')->firstOrFail();
         $community->members()->attach($member->id, ['role' => 'user']);
 
         Storage::disk('public')->assertExists($community->avatar);

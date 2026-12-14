@@ -9,5 +9,17 @@
 		max_size 26MB
 	}
 
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	@immutable_assets {
+		path /build/* /storage/posts/* /storage/avatars/* /storage/banners/*
+	}
+	header @immutable_assets Cache-Control "public, max-age=31536000, immutable"
+
 	reverse_proxy app:8080
 }

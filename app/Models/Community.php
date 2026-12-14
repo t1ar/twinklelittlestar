@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Storage;
 
 class Community extends Model
 {
+    public const NAME_REGEX = '/^[A-Za-z0-9][A-Za-z0-9_]*$/';
+
     protected $fillable = [
         'name',
         'slug',
@@ -17,16 +19,26 @@ class Community extends Model
         'creator_id',
         'visibility',
         'require_post_approval',
+        'chat_enabled',
+        'require_post_flair',
     ];
 
     protected $casts = [
         'require_post_approval' => 'boolean',
+        'chat_enabled' => 'boolean',
+        'require_post_flair' => 'boolean',
     ];
 
     protected static function booted(): void
     {
         static::deleting(function (Community $community): void {
-            $paths = array_values(array_filter([$community->avatar, $community->banner]));
+            $communityPaths = array_values(array_filter([$community->avatar, $community->banner]));
+            $postImagePaths = PostImage::whereIn('post_id', $community->posts()->select('id'))
+                ->get(['path', 'thumb_path'])
+                ->flatMap(fn (PostImage $image) => [$image->path, $image->thumb_path])
+                ->all();
+
+            $paths = array_values(array_unique(array_filter(array_merge($communityPaths, $postImagePaths))));
             if ($paths !== []) {
                 Storage::disk(config('images.disk', 'public'))->delete($paths);
             }
@@ -82,9 +94,134 @@ class Community extends Model
         return $this->hasMany(CommunityJoinRequest::class);
     }
 
+    public function chatConversation()
+    {
+        return $this->hasOne(Conversation::class)->where('type', Conversation::TYPE_COMMUNITY);
+    }
+
+    public function rules()
+    {
+        return $this->hasMany(CommunityRule::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function links()
+    {
+        return $this->hasMany(CommunityLink::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function flairs()
+    {
+        return $this->hasMany(CommunityFlair::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function usableFlairsFor(?User $user)
+    {
+        $query = $this->flairs();
+
+        if (! $this->hasAnyModPermission($user)) {
+            $query->where('is_mod_only', false);
+        }
+
+        return $query->get();
+    }
+
+    /**
+     * Structured staff hierarchy: Owner -> Admins -> Moderators (members with >= 1 mod permission).
+     *
+     * @return array{owner: ?User, admins: \Illuminate\Support\Collection<int, User>, moderators: \Illuminate\Support\Collection<int, array{user: User, roles: \Illuminate\Support\Collection<int, CommunityRole>}>}
+     */
+    public function staffHierarchy(): array
+    {
+        $bannedIds = $this->activeBans()->pluck('user_id')->all();
+
+        $owner = $this->creator()->first(['id', 'name', 'username', 'avatar', 'is_developer']);
+        if ($owner !== null && in_array($owner->id, $bannedIds, true)) {
+            $owner = null;
+        }
+
+        $admins = $this->members()
+            ->wherePivot('role', 'admin')
+            ->where('users.id', '!=', $this->creator_id)
+            ->when($bannedIds !== [], fn ($q) => $q->whereNotIn('users.id', $bannedIds))
+            ->orderBy('users.name')
+            ->get(['users.id', 'users.name', 'users.username', 'users.avatar', 'users.is_developer']);
+
+        $excludeModIds = collect([$this->creator_id])
+            ->merge($admins->pluck('id'))
+            ->merge($bannedIds)
+            ->unique()
+            ->values()
+            ->all();
+
+        $modRoles = $this->roles()
+            ->where(function ($q): void {
+                foreach (CommunityRole::PERMISSIONS as $perm) {
+                    $q->orWhere($perm, true);
+                }
+            })
+            ->with(['users' => function ($q) use ($excludeModIds): void {
+                $q->whereNotIn('users.id', $excludeModIds)
+                    ->whereIn('users.id', function ($sub): void {
+                        $sub->select('user_id')
+                            ->from('community_user')
+                            ->where('community_id', $this->id);
+                    })
+                    ->orderBy('users.name')
+                    ->select(['users.id', 'users.name', 'users.username', 'users.avatar', 'users.is_developer']);
+            }])
+            ->get();
+
+        $moderatorsByUser = [];
+        foreach ($modRoles as $role) {
+            foreach ($role->users as $modUser) {
+                if (! isset($moderatorsByUser[$modUser->id])) {
+                    $moderatorsByUser[$modUser->id] = [
+                        'user' => $modUser,
+                        'roles' => collect(),
+                    ];
+                }
+                $moderatorsByUser[$modUser->id]['roles']->push($role);
+            }
+        }
+
+        $moderators = collect($moderatorsByUser)
+            ->sortBy(fn (array $entry) => strtolower((string) $entry['user']->name))
+            ->values();
+
+        return [
+            'owner' => $owner,
+            'admins' => $admins,
+            'moderators' => $moderators,
+        ];
+    }
+
+    public function canAccessChat(?User $user): bool
+    {
+        if ($user === null || ! $this->chat_enabled) {
+            return false;
+        }
+
+        if ($user->isDeveloper()) {
+            return true;
+        }
+
+        return ($this->isMember($user) || $this->isCreator($user)) && ! $this->isBanned($user);
+    }
+
     public function getRouteKeyName()
     {
         return 'slug';
+    }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $column = $field ?? $this->getRouteKeyName();
+
+        if ($column === 'slug') {
+            return $this->whereRaw('LOWER(slug) = LOWER(?)', [(string) $value])->first();
+        }
+
+        return parent::resolveRouteBinding($value, $field);
     }
 
     public function isPrivate(): bool
@@ -111,9 +248,18 @@ class Community extends Model
         return $this->members()->where('user_id', $user->id)->exists();
     }
 
-    public function isAdmin(?User $user): bool
+    public function isRegularBanned(?User $user): bool
     {
         if ($user === null) {
+            return false;
+        }
+
+        return $this->activeBans()->where('user_id', $user->id)->exists();
+    }
+
+    public function isRegularAdmin(?User $user): bool
+    {
+        if ($user === null || $this->isRegularBanned($user)) {
             return false;
         }
 
@@ -127,9 +273,46 @@ class Community extends Model
             ->exists();
     }
 
-    public function activeBanFor(?User $user): ?CommunityBan
+    public function hasRegularPermission(?User $user, string $permission): bool
+    {
+        if ($user === null || ! in_array($permission, CommunityRole::PERMISSIONS, true)) {
+            return false;
+        }
+
+        if ($this->isRegularBanned($user)) {
+            return false;
+        }
+
+        if ($this->isRegularAdmin($user)) {
+            return true;
+        }
+
+        if (! $this->isMember($user)) {
+            return false;
+        }
+
+        return $this->roles()
+            ->where($permission, true)
+            ->whereHas('users', fn ($q) => $q->where('users.id', $user->id))
+            ->exists();
+    }
+
+    public function isAdmin(?User $user): bool
     {
         if ($user === null) {
+            return false;
+        }
+
+        if ($user->isDeveloper()) {
+            return true;
+        }
+
+        return $this->isRegularAdmin($user);
+    }
+
+    public function activeBanFor(?User $user): ?CommunityBan
+    {
+        if ($user === null || $user->isDeveloper()) {
             return null;
         }
 
@@ -147,31 +330,28 @@ class Community extends Model
             return false;
         }
 
-        if ($this->isBanned($user)) {
-            return false;
-        }
-
-        if ($this->isAdmin($user)) {
+        if ($user->isDeveloper()) {
             return true;
         }
 
-        if (! $this->isMember($user)) {
-            return false;
-        }
-
-        return $this->roles()
-            ->where($permission, true)
-            ->whereHas('users', fn ($q) => $q->where('users.id', $user->id))
-            ->exists();
+        return $this->hasRegularPermission($user, $permission);
     }
 
     public function hasAnyModPermission(?User $user): bool
     {
-        if ($user === null || $this->isBanned($user)) {
+        if ($user === null) {
             return false;
         }
 
-        if ($this->isAdmin($user)) {
+        if ($user->isDeveloper()) {
+            return true;
+        }
+
+        if ($this->isRegularBanned($user)) {
+            return false;
+        }
+
+        if ($this->isRegularAdmin($user)) {
             return true;
         }
 
@@ -191,7 +371,19 @@ class Community extends Model
 
     public function canModerateMember(User $actor, User $target): bool
     {
-        if ($actor->id === $target->id || $this->isCreator($target)) {
+        if ($actor->id === $target->id) {
+            return false;
+        }
+
+        if ($target->isDeveloper()) {
+            return false;
+        }
+
+        if ($actor->isDeveloper()) {
+            return true;
+        }
+
+        if ($this->isCreator($target)) {
             return false;
         }
 
@@ -199,16 +391,56 @@ class Community extends Model
             return true;
         }
 
-        if ($this->isAdmin($actor)) {
-            return ! $this->isAdmin($target);
+        if ($this->isRegularAdmin($actor)) {
+            return ! $this->isRegularAdmin($target);
         }
 
         // Custom moderators cannot kick or ban Admins or other moderators
-        return ! $this->isAdmin($target) && ! $this->hasAnyModPermission($target);
+        return ! $this->isRegularAdmin($target) && ! $this->hasAnyModPermission($target);
+    }
+
+    public function canDeletePost(?User $actor, Post $post): bool
+    {
+        if ($actor === null) {
+            return false;
+        }
+
+        if ($actor->id === $post->user_id) {
+            return true;
+        }
+
+        $author = $post->relationLoaded('user') ? $post->user : $post->user()->first();
+        if ($author?->isDeveloper()) {
+            return false;
+        }
+
+        return $this->hasPermission($actor, 'delete_posts');
+    }
+
+    public function canDeleteComment(?User $actor, Comment $comment): bool
+    {
+        if ($actor === null) {
+            return false;
+        }
+
+        if ($actor->id === $comment->user_id) {
+            return true;
+        }
+
+        $author = $comment->relationLoaded('user') ? $comment->user : $comment->user()->first();
+        if ($author?->isDeveloper()) {
+            return false;
+        }
+
+        return $this->hasPermission($actor, 'delete_comments');
     }
 
     public function canViewContent(?User $user): bool
     {
+        if ($user?->isDeveloper()) {
+            return true;
+        }
+
         if ($this->isPublic()) {
             return true;
         }
@@ -222,7 +454,15 @@ class Community extends Model
 
     public function canCreatePost(?User $user): bool
     {
-        if ($user === null || $this->isBanned($user)) {
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->isDeveloper()) {
+            return true;
+        }
+
+        if ($this->isBanned($user)) {
             return false;
         }
 
@@ -293,10 +533,10 @@ class Community extends Model
     }
 
     /**
-     * Fetch admin status and custom roles for a list of user IDs in 2 queries.
+     * Fetch developer status, admin status, and custom roles for a list of user IDs.
      *
      * @param  array<int, int>  $userIds
-     * @return array<int, array{is_admin: bool, roles: \Illuminate\Support\Collection<int, CommunityRole>}>
+     * @return array<int, array{is_developer: bool, is_admin: bool, roles: \Illuminate\Support\Collection<int, CommunityRole>}>
      */
     public function roleBadgesForUsers(array $userIds): array
     {
@@ -304,6 +544,11 @@ class Community extends Model
         if ($uniqueIds === []) {
             return [];
         }
+
+        $devIds = User::whereIn('id', $uniqueIds)
+            ->where('is_developer', true)
+            ->pluck('id')
+            ->flip();
 
         $adminIds = $this->members()
             ->whereIn('users.id', $uniqueIds)
@@ -328,6 +573,7 @@ class Community extends Model
         $result = [];
         foreach ($uniqueIds as $uid) {
             $result[$uid] = [
+                'is_developer' => $devIds->has($uid),
                 'is_admin' => $uid === $this->creator_id || $adminIds->has($uid),
                 'roles' => $roleRows->get($uid, collect()),
             ];

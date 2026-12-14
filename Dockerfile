@@ -19,8 +19,8 @@ RUN npm run build
 FROM serversideup/php:8.5-fpm-nginx
 
 USER root
-# gd is needed for image processing; pdo_pgsql for PostgreSQL
-RUN install-php-extensions gd pdo_pgsql
+# gd is needed for image processing; pdo_pgsql for PostgreSQL; exif for portrait orientation
+RUN install-php-extensions gd pdo_pgsql exif
 USER www-data
 
 ENV PHP_OPCACHE_ENABLE=1 \
@@ -32,5 +32,13 @@ COPY --chown=www-data:www-data . /var/www/html
 COPY --chown=www-data:www-data --from=vendor /var/www/html/vendor ./vendor
 COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
 
-# regenerate the optimized autoloader and package list without dev packages
-RUN composer dump-autoload --optimize --no-dev
+# Ensure writable storage/cache directories exist for www-data and regenerate optimized autoloader
+RUN mkdir -p \
+    storage/app/public \
+    storage/app/private \
+    storage/framework/cache/data \
+    storage/framework/sessions \
+    storage/framework/views \
+    storage/logs \
+    bootstrap/cache \
+    && composer dump-autoload --optimize --no-dev

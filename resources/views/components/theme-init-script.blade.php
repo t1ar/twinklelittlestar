@@ -2,6 +2,8 @@
     (function () {
         var STORAGE_KEY = 'twinkle_theme_mode';
         var VALID = { light: true, dark: true, system: true };
+        var SERVER_MODE = @js(auth()->check() ? (auth()->user()->theme_mode ?? 'system') : null);
+        var PREFS_URL = @js(auth()->check() ? route('preferences.ui.update') : null);
         var mediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
 
         try {
@@ -9,6 +11,9 @@
         } catch (e) {}
 
         function getMode() {
+            if (SERVER_MODE && VALID[SERVER_MODE]) {
+                return SERVER_MODE;
+            }
             try {
                 var stored = localStorage.getItem(STORAGE_KEY);
                 return stored && VALID[stored] ? stored : 'system';
@@ -23,12 +28,32 @@
             return Boolean(mediaQuery && mediaQuery.matches);
         }
 
+        function persistServerMode(mode) {
+            if (!PREFS_URL) return;
+            try {
+                var csrf = document.querySelector('meta[name="csrf-token"]');
+                var token = csrf ? csrf.getAttribute('content') : '';
+                fetch(PREFS_URL, {
+                    method: 'PATCH',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': token || ''
+                    },
+                    body: JSON.stringify({ theme_mode: mode })
+                }).catch(function () {});
+            } catch (e) {}
+        }
+
         function applyMode(mode, persist) {
             var nextMode = VALID[mode] ? mode : 'system';
             if (persist) {
+                SERVER_MODE = PREFS_URL ? nextMode : SERVER_MODE;
                 try {
                     localStorage.setItem(STORAGE_KEY, nextMode);
                 } catch (e) {}
+                persistServerMode(nextMode);
             }
             var isLight = resolveIsLight(nextMode);
             document.documentElement.classList.toggle('light-theme', isLight);
@@ -39,7 +64,13 @@
             return nextMode;
         }
 
-        applyMode(getMode(), false);
+        var initialMode = getMode();
+        if (SERVER_MODE && VALID[SERVER_MODE]) {
+            try {
+                localStorage.setItem(STORAGE_KEY, SERVER_MODE);
+            } catch (e) {}
+        }
+        applyMode(initialMode, false);
 
         if (mediaQuery) {
             var onSystemChange = function () {

@@ -2,10 +2,10 @@
     <div class="py-6 sm:py-8 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-[1fr_270px] xl:grid-cols-[1fr_300px] gap-6">
         <div class="space-y-4 min-w-0">
             <div>
-                <a href="{{ route('communities.show', $post->community) }}"
+                <a href="{{ $backLink['url'] }}"
                    class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline">
                     <span>←</span>
-                    <span>Back to t/{{ $post->community->name }}</span>
+                    <span>{{ $backLink['label'] }}</span>
                 </a>
             </div>
 
@@ -74,7 +74,10 @@
                             @endif
                             <span>by {{ $post->user->name }}</span>
                         </a>
-                        <x-role-badge :is-admin="$postBadge['is_admin']" :roles="$postBadge['roles']" />
+                        <x-role-badge
+                            :is-developer="$post->user->isDeveloper()"
+                            :is-admin="$postBadge['is_admin']"
+                            :roles="$postBadge['roles']" />
                         <span>·</span>
                         <span class="font-mono tabular-nums">{{ $post->created_at->diffForHumans() }}</span>
                     </div>
@@ -88,7 +91,50 @@
                     @endif
                 </div>
 
-                <h1 class="text-2xl font-bold text-ink-strong tracking-tight">{{ $post->title }}</h1>
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($post->flair)
+                        <x-flair-badge :flair="$post->flair" :community="$post->community" size="md" />
+                    @endif
+                    <h1 class="text-2xl font-bold text-ink-strong tracking-tight">{{ $post->title }}</h1>
+                </div>
+
+                @if ($canEditFlair && ($editableFlairs->isNotEmpty() || $post->flair_id !== null))
+                    <div x-data="{ editingFlair: false }" class="mt-2">
+                        <button type="button"
+                                @click="editingFlair = !editingFlair"
+                                class="text-[11px] font-semibold text-accent hover:underline cursor-pointer">
+                            {{ $post->flair ? 'Change flair' : '+ Add flair' }}
+                        </button>
+
+                        <form x-show="editingFlair"
+                              x-transition.opacity.duration.150ms
+                              style="display: none;"
+                              method="POST"
+                              action="{{ route('posts.flair.update', $post) }}"
+                              class="mt-2 flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-surface-alt border border-hairline/25">
+                            @csrf
+                            @method('PATCH')
+                            <select name="flair_id"
+                                    class="bg-canvas border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-xs py-1.5 px-2.5">
+                                <option value="">No flair</option>
+                                @foreach ($editableFlairs as $optFlair)
+                                    <option value="{{ $optFlair->id }}" @selected($post->flair_id === $optFlair->id)>
+                                        {{ $optFlair->name }}{{ $optFlair->is_mod_only ? ' (Mod)' : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <button type="submit"
+                                    class="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold btn-glow cursor-pointer">
+                                Save
+                            </button>
+                            <button type="button"
+                                    @click="editingFlair = false"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs text-ink-muted hover:text-ink-strong cursor-pointer">
+                                Cancel
+                            </button>
+                        </form>
+                    </div>
+                @endif
 
                 @if ($post->url)
                     <a href="{{ $post->url }}" target="_blank" rel="noopener noreferrer"
@@ -168,6 +214,10 @@
                 :join-request="$joinRequest"
                 :show-join-button="true"
                 :show-visit-link="true" />
+
+            <x-community-links-card :links="$links" />
+            <x-community-rules-card :community="$post->community" :rules="$rules" />
+            <x-community-staff-card :staff="$staff" />
         </aside>
     </div>
 </x-app-layout>

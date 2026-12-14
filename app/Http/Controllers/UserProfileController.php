@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Community;
 use App\Models\Post;
 use App\Models\User;
+use App\Models\UserBlock;
 use App\Services\VoteService;
 use App\Support\FeedViewPreference;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,7 +23,7 @@ class UserProfileController extends Controller
         $postsQuery = Post::query()
             ->where('user_id', $user->id)
             ->approved()
-            ->with(['user', 'community', 'images'])
+            ->with(['user', 'community', 'images', 'flair'])
             ->withCount('comments')
             ->latest();
 
@@ -32,6 +33,14 @@ class UserProfileController extends Controller
         $postVotes = $votes->userVotesFor($viewer, Post::class, $posts->getCollection()->pluck('id')->all());
         $totalKarma = $user->totalKarma();
         $isOwnProfile = $viewer !== null && $viewer->id === $user->id;
+        $isBlockedByViewer = $viewer !== null && ! $isOwnProfile && UserBlock::hasBlocked($viewer->id, $user->id);
+        $isBlockingViewer = $viewer !== null && ! $isOwnProfile && UserBlock::hasBlocked($user->id, $viewer->id);
+        $canMessageUser = $viewer !== null
+            && ! $isOwnProfile
+            && ! $isBlockedByViewer
+            && ! $isBlockingViewer
+            && ! $user->isSiteBanned()
+            && (bool) ($user->allow_dms ?? true);
 
         return view('users.show', [
             'profileUser' => $user,
@@ -41,6 +50,9 @@ class UserProfileController extends Controller
             'bannedCommunityIds' => $bannedCommunityIds,
             'totalKarma' => $totalKarma,
             'isOwnProfile' => $isOwnProfile,
+            'isBlockedByViewer' => $isBlockedByViewer,
+            'isBlockingViewer' => $isBlockingViewer,
+            'canMessageUser' => $canMessageUser,
         ]);
     }
 
@@ -49,6 +61,10 @@ class UserProfileController extends Controller
      */
     private function applyVisibilityFilter(Builder $postsQuery, ?User $viewer, array &$bannedCommunityIds): void
     {
+        if ($viewer?->isDeveloper()) {
+            return;
+        }
+
         if ($viewer === null) {
             $postsQuery->whereHas('community', fn (Builder $q) => $q->where('visibility', 'public'));
 

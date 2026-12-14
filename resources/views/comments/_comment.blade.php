@@ -10,7 +10,10 @@
             @endif
             <span>{{ $comment->user->name }}</span>
         </a>
-        <x-role-badge :is-admin="$commentBadge['is_admin']" :roles="$commentBadge['roles']" />
+        <x-role-badge
+            :is-developer="$comment->user->isDeveloper()"
+            :is-admin="$commentBadge['is_admin']"
+            :roles="$commentBadge['roles']" />
         <span>·</span>
         <span class="font-mono tabular-nums">{{ $comment->created_at->diffForHumans() }}</span>
     </p>
@@ -41,7 +44,7 @@
                 </details>
             @endif
 
-            @if (auth()->id() === $comment->user_id || ($canDeleteComments ?? false))
+            @if (auth()->id() === $comment->user_id || (($canDeleteComments ?? false) && ! $comment->user->isDeveloper()))
                 <form method="POST" action="{{ route('comments.destroy', $comment) }}"
                       onsubmit="return confirm('Delete this comment?')">
                     @csrf @method('DELETE')

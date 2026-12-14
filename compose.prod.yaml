@@ -21,7 +21,31 @@ services:
     volumes:
       # uploaded images live in storage/app/public, so they must survive rebuilds
       - app-storage:/var/www/html/storage/app
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/up >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     mem_limit: 900m
+    networks: [internal]
+
+  scheduler:
+    image: twinkle-app:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      AUTORUN_ENABLED: "false"
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      pgsql:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    volumes:
+      # mount app-storage so images:cleanup scans the real uploaded files
+      - app-storage:/var/www/html/storage/app
+    mem_limit: 128m
     networks: [internal]
 
   pgsql:
@@ -55,7 +79,8 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     mem_limit: 128m
     networks: [internal]
 

@@ -1,5 +1,13 @@
 <x-app-layout active="communities">
     <div class="py-6 sm:py-8 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        @if ($errors->any())
+            <div class="rounded-xl bg-danger/10 border border-danger/40 px-4 py-3 text-xs text-danger space-y-1">
+                @foreach ($errors->all() as $error)
+                    <p>{{ $error }}</p>
+                @endforeach
+            </div>
+        @endif
+
         <!-- Stitch Community Banner Header -->
         <section x-data="{ mediaModalOpen: false }"
                  @keydown.escape.window="mediaModalOpen = false"
@@ -96,6 +104,18 @@
                                     Join
                                 </button>
                             </form>
+                        @endif
+
+                        @if ($canAccessChat)
+                            <button type="button"
+                                    x-data
+                                    @click="$store.messenger.openCommunity(@js($community->slug))"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 bg-surface-alt border border-hairline/30 text-accent text-sm font-semibold rounded-lg nav-hover-gold transition-colors cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6l1.4-3.7A8 8 0 1120 12a8 8 0 01-11.3 7.3L4 20z"/>
+                                </svg>
+                                <span>Community Chat</span>
+                            </button>
                         @endif
 
                         @if ($canCreatePost)
@@ -260,6 +280,22 @@
 
                 <x-feed-toolbar :view-mode="$viewMode" />
 
+                @if ($flairs->isNotEmpty())
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                        <a href="{{ route('communities.show', $community) }}"
+                           class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition-colors {{ $activeFlair === null ? 'bg-accent text-accent-ink border-accent' : 'bg-surface-alt text-ink-muted border-hairline/25 nav-hover-gold' }}">
+                            All
+                        </a>
+                        @foreach ($flairs as $flairOption)
+                            @php($isFlairActive = $activeFlair?->id === $flairOption->id)
+                            <a href="{{ route('communities.show', [$community, 'flair' => $flairOption->id]) }}"
+                               class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition-opacity {{ $isFlairActive ? 'ring-2 ring-accent/60' : 'opacity-85 hover:opacity-100' }} {{ \App\Models\CommunityFlair::badgeClasses($flairOption->color) }}">
+                                {{ $flairOption->name }}
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+
                 @forelse ($posts as $post)
                     @php($badge = $badgesByUser[$post->user_id] ?? ['is_admin' => false, 'roles' => collect()])
                     <x-post-card
@@ -292,6 +328,12 @@
                 :show-join-button="false"
                 :show-visit-link="false"
                 :show-approval-row="true" />
+
+            @if ($canViewContent)
+                <x-community-links-card :links="$links" />
+                <x-community-rules-card :community="$community" :rules="$rules" />
+                <x-community-staff-card :staff="$staff" />
+            @endif
         </aside>
         </div>
     </div>

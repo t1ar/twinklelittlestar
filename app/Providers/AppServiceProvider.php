@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Community;
+use App\Services\MessageService;
 use App\Services\RecentActivityService;
 use App\Support\DevMailbox;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -40,6 +41,16 @@ class AppServiceProvider extends ServiceProvider
                 ->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('message-send', function (Request $request) {
+            return Limit::perMinute(30)
+                ->by($request->user()?->id ?: $request->ip());
+        });
+
+        RateLimiter::for('message-poll', function (Request $request) {
+            return Limit::perMinute(120)
+                ->by($request->user()?->id ?: $request->ip());
+        });
+
         View::composer('components.twinkle-shell', function ($view): void {
             $user = auth()->user();
             $recentActivity = app(RecentActivityService::class);
@@ -62,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
             if ($user === null) {
                 $view->with([
                     'navUnreadCount' => 0,
+                    'navUnreadMessagesCount' => 0,
                     'navNotifications' => collect(),
                     'sidebarJoinedCommunities' => $sidebarJoinedCommunities,
                     'sidebarRecentCommunities' => $sidebarRecentCommunities,
@@ -73,6 +85,7 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with([
                 'navUnreadCount' => $user->unreadNotifications()->count(),
+                'navUnreadMessagesCount' => app(MessageService::class)->totalUnreadCountFor($user),
                 'navNotifications' => $user->notifications()->latest()->take(8)->get(),
                 'sidebarJoinedCommunities' => $sidebarJoinedCommunities,
                 'sidebarRecentCommunities' => $sidebarRecentCommunities,

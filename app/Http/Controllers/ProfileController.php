@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\ContentModerationService;
 use App\Services\NotificationService;
 use App\Services\ProfileMediaService;
 use Illuminate\Http\RedirectResponse;
@@ -26,11 +27,21 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request, NotificationService $notifications, ProfileMediaService $media): RedirectResponse
+    public function update(ProfileUpdateRequest $request, NotificationService $notifications, ProfileMediaService $media, ContentModerationService $moderation): RedirectResponse
     {
         $user = $request->user();
         $oldEmail = $user->email;
         $validated = $request->validated();
+
+        $moderation->assertAllowed(
+            [$validated['name'], $validated['bio'] ?? ''],
+            array_values(array_filter([$request->file('avatar'), $request->file('banner')])),
+            'bio',
+            [
+                'user_id' => $user->id,
+                'content_type' => 'profile',
+            ]
+        );
 
         $user->fill([
             'name' => $validated['name'],
@@ -76,7 +87,7 @@ class ProfileController extends Controller
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
 
-    public function updateMedia(Request $request, ProfileMediaService $media): RedirectResponse
+    public function updateMedia(Request $request, ProfileMediaService $media, ContentModerationService $moderation): RedirectResponse
     {
         $user = $request->user();
 
@@ -86,6 +97,16 @@ class ProfileController extends Controller
             'remove_avatar' => ['nullable', 'boolean'],
             'remove_banner' => ['nullable', 'boolean'],
         ]);
+
+        $moderation->assertAllowed(
+            [],
+            array_values(array_filter([$request->file('avatar'), $request->file('banner')])),
+            'avatar',
+            [
+                'user_id' => $user->id,
+                'content_type' => 'profile',
+            ]
+        );
 
         if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
             $media->delete($user->avatar);

@@ -25,7 +25,7 @@
                     <svg class="w-4 h-4 text-accent shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>
                     </svg>
-                    <span class="logo-twinkle text-xl text-ink-strong">Twinkle</span>
+                    <span class="logo-twinkle text-xl text-ink-strong translate-y-[0.2em]">Twinkle</span>
                 </a>
                 <button type="button" id="closeMobileSidebarBtn" aria-label="Close navigation menu"
                     class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-ink-muted hover:text-accent text-xl leading-none cursor-pointer">&times;</button>
@@ -50,6 +50,33 @@
                 </svg>
                 <span>Explore</span>
             </a>
+
+            @auth
+                <a href="{{ route('messages.index') }}"
+                   class="nav-hover-gold flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm transition-colors {{ ($active === 'messages' || request()->routeIs('messages.*')) ? 'bg-accent/15 text-accent font-semibold' : 'text-ink' }}">
+                    <span class="flex items-center gap-3 min-w-0">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6l1.4-3.7A8 8 0 1120 12a8 8 0 01-11.3 7.3L4 20z"/>
+                        </svg>
+                        <span>Messages</span>
+                    </span>
+                    <span x-data
+                          x-show="$store.messenger.unreadCount > 0"
+                          x-text="$store.messenger.unreadCount > 99 ? '99+' : $store.messenger.unreadCount"
+                          style="display: none;"
+                          class="min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-accent-ink font-mono text-[10px] font-bold flex items-center justify-center leading-none tabular-nums"></span>
+                </a>
+            @endauth
+
+            @if (auth()->user()?->isDeveloper())
+                <a href="{{ route('dev.index') }}"
+                   class="nav-hover-gold flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors {{ request()->routeIs('dev.*') ? 'bg-accent/15 text-accent font-semibold' : 'text-ink' }}">
+                    <svg class="w-4 h-4 shrink-0 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 7l5 5-5 5M12 17h6"/>
+                    </svg>
+                    <span>Dev Console</span>
+                </a>
+            @endif
         </nav>
 
         <!-- Section 1: Recent Communities -->
@@ -173,28 +200,9 @@
                 </a>
             </div>
         </div>
-
-        @if ($mobile)
-            @auth
-                <div class="pt-3 border-t border-hairline/15 space-y-1">
-                    <a href="{{ route('notifications.index') }}"
-                       class="nav-hover-gold flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ ($active === 'notifications' || request()->routeIs('notifications.*')) ? 'bg-accent/15 text-accent font-semibold' : 'text-ink' }}">
-                        <span>Notifications</span>
-                    </a>
-                    <a href="{{ route('profile.edit') }}"
-                       class="nav-hover-gold flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ ($active === 'profile' || request()->routeIs('profile.*')) ? 'bg-accent/15 text-accent font-semibold' : 'text-ink' }}">
-                        <span>Profile</span>
-                    </a>
-                    <a href="{{ route('settings') }}"
-                       class="nav-hover-gold flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ ($active === 'settings' || request()->routeIs('settings')) ? 'bg-accent/15 text-accent font-semibold' : 'text-ink' }}">
-                        <span>Settings</span>
-                    </a>
-                </div>
-            @endauth
-        @endif
     </div>
 
     <p class="px-2 pt-3 border-t border-hairline/10 text-[11px] text-ink-muted">
-        Twinkle Little Star
+        Twinkles, made by ©️Kelompok 1 2026. 
     </p>
 </div>

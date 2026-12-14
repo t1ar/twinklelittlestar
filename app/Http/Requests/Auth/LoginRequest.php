@@ -59,6 +59,15 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $user = Auth::user();
+        if ($user instanceof User && $user->isSiteBanned()) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'login_id' => $user->siteBanMessage(),
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

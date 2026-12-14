@@ -1,5 +1,13 @@
 <x-app-layout>
     <div class="py-6 sm:py-8 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        @if ($errors->any())
+            <div class="rounded-xl bg-danger/10 border border-danger/40 px-4 py-3 text-xs text-danger space-y-1">
+                @foreach ($errors->all() as $error)
+                    <p>{{ $error }}</p>
+                @endforeach
+            </div>
+        @endif
+
         <!-- Public User Profile Banner Header -->
         <section x-data="{ mediaModalOpen: false }"
                  @keydown.escape.window="mediaModalOpen = false"
@@ -43,6 +51,7 @@
                     <div class="min-w-0 pt-2">
                         <div class="flex flex-wrap items-center gap-2">
                             <h1 class="font-bold text-xl sm:text-2xl text-ink-strong tracking-tight leading-tight">{{ $profileUser->name }}</h1>
+                            <x-role-badge :is-developer="$profileUser->isDeveloper()" />
                             <span class="font-mono text-xs text-ink-muted">{{ '@' . ltrim((string) $profileUser->username, '@') }}</span>
                         </div>
                         @if ($profileUser->bio)
@@ -63,6 +72,46 @@
                        class="px-4 py-2 bg-surface-alt border border-hairline/25 text-accent text-xs font-semibold rounded-lg nav-hover-gold transition-colors">
                         Edit Profile
                     </a>
+                @elseif (auth()->check())
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($canMessageUser)
+                            <button type="button"
+                                    x-data
+                                    @click="$store.messenger.openDirect(@js($profileUser->username))"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold rounded-lg btn-glow cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6l1.4-3.7A8 8 0 1120 12a8 8 0 01-11.3 7.3L4 20z"/>
+                                </svg>
+                                <span>Message</span>
+                            </button>
+                        @else
+                            <button type="button"
+                                    disabled
+                                    title="{{ $isBlockedByViewer ? 'Unblock user to message' : ($isBlockingViewer ? 'Cannot message this user' : 'Direct messages disabled') }}"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 bg-surface-alt border border-hairline/20 text-ink-muted text-xs font-semibold rounded-lg opacity-60 cursor-not-allowed">
+                                <span>{{ $isBlockedByViewer ? 'Blocked' : 'DMs Unavailable' }}</span>
+                            </button>
+                        @endif
+
+                        @if ($isBlockedByViewer)
+                            <form method="POST" action="{{ route('users.unblock', $profileUser) }}">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit"
+                                        class="px-3.5 py-2 bg-surface-alt border border-hairline/25 text-accent text-xs font-semibold rounded-lg nav-hover-gold transition-colors cursor-pointer">
+                                    Unblock
+                                </button>
+                            </form>
+                        @else
+                            <form method="POST" action="{{ route('users.block', $profileUser) }}">
+                                @csrf
+                                <button type="submit"
+                                        class="px-3.5 py-2 bg-surface-alt border border-hairline/25 text-danger text-xs font-semibold rounded-lg hover:border-danger/40 transition-colors cursor-pointer">
+                                    Block
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 @endif
             </div>
 

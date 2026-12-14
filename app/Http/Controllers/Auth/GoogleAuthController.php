@@ -136,6 +136,12 @@ class GoogleAuthController extends Controller
             }
         }
 
+        if ($user->isSiteBanned()) {
+            return redirect()->route('login')->withErrors([
+                'login_id' => $user->siteBanMessage(),
+            ]);
+        }
+
         Auth::login($user, remember: true);
         $request->session()->regenerate();
 

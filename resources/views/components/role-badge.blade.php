@@ -1,10 +1,21 @@
 @props([
+    'isDeveloper' => false,
     'isAdmin' => false,
     'roles' => [],
 ])
 
-@if ($isAdmin || count($roles) > 0)
+@if ($isDeveloper || $isAdmin || count($roles) > 0)
     <span class="inline-flex flex-wrap items-center gap-1 align-middle">
+        @if ($isDeveloper)
+            <span title="Developer"
+                  class="badge-role-dev inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/50">
+                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 7l5 5-5 5M12 17h6"/>
+                </svg>
+                <span>DEV</span>
+            </span>
+        @endif
+
         @if ($isAdmin)
             <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-accent/15 text-accent border border-accent/40">
                 Admin

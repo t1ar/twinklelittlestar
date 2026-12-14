@@ -5,7 +5,10 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Twinkle') }}</title>
+        <title>{{ isset($title) ? $title . ' — twinkle' : 'twinkle' }}</title>
+
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
 
         <x-theme-init-script />
 

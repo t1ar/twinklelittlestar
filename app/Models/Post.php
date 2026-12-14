@@ -11,6 +11,7 @@ class Post extends Model
     protected $fillable = [
         'user_id',
         'community_id',
+        'flair_id',
         'title',
         'body',
         'url',
@@ -54,6 +55,7 @@ class Post extends Model
     public function votes()     { return $this->morphMany(Vote::class, 'votable'); }
     public function images()    { return $this->hasMany(PostImage::class)->orderBy('position'); }
     public function reviewer()  { return $this->belongsTo(User::class, 'reviewed_by'); }
+    public function flair()     { return $this->belongsTo(CommunityFlair::class, 'flair_id'); }
 
     public function scopeApproved(Builder $query): Builder
     {

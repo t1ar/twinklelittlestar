@@ -71,6 +71,26 @@
         </div>
     @endif
 
+    @if ($community->chat_enabled && auth()->check())
+        <div>
+            @if ($community->canAccessChat(auth()->user()))
+                <button type="button"
+                        x-data
+                        @click="$store.messenger.openCommunity(@js($community->slug))"
+                        class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-surface-alt border border-hairline/25 text-accent text-xs font-semibold nav-hover-gold transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6l1.4-3.7A8 8 0 1120 12a8 8 0 01-11.3 7.3L4 20z"/>
+                    </svg>
+                    <span>Community Chat</span>
+                </button>
+            @elseif (! $isBanned && ! $isMember)
+                <div class="w-full text-center px-3 py-2 rounded-lg bg-surface-alt/60 border border-hairline/15 text-[11px] text-ink-muted">
+                    Join community to chat
+                </div>
+            @endif
+        </div>
+    @endif
+
     @if ($showJoinButton || $showVisitLink)
         <div class="space-y-2">
             @if ($showJoinButton)

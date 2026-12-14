@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register — Twinkle</title>
+    <title>Register — twinkle</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
     <x-theme-init-script />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,7 +54,7 @@
             </div>
 
             <p class="text-xs text-ink-muted">
-                Twinkle Little Star · Midnight Sky
+                made by ©️Kelompok 1 2026. 
             </p>
         </aside>
 
@@ -210,29 +212,7 @@
                 </button>
             </div>
             <div class="px-6 py-4 overflow-y-auto space-y-4 text-xs sm:text-sm text-ink leading-relaxed">
-                <section>
-                    <h4 class="font-semibold text-ink-strong mb-1">1. Acceptance of Terms</h4>
-                    <p>
-                        Welcome to <span class="logo-twinkle text-ink-strong">Twinkle</span>.
-                        By creating an account or accessing our community forum, you agree to be bound by these Terms and Conditions.
-                    </p>
-                </section>
-                <div class="w-full h-[1px] bg-hairline/20"></div>
-                <section>
-                    <h4 class="font-semibold text-ink-strong mb-1">2. Account &amp; Star Identity</h4>
-                    <p>
-                        You are responsible for maintaining the confidentiality of your username, email, and password as well as activity under your account.
-                    </p>
-                </section>
-                <div class="w-full h-[1px] bg-hairline/20"></div>
-                <section>
-                    <h4 class="font-semibold text-ink-strong mb-1">3. Community Conduct &amp; Content</h4>
-                    <ul class="list-disc list-inside space-y-1">
-                        <li>Respect fellow members in every community and discussion.</li>
-                        <li>Do not post spam, hate speech, harassment, or illegal content.</li>
-                        <li>Moderators may remove content that violates community guidelines.</li>
-                    </ul>
-                </section>
+                <x-tnc-content />
             </div>
             <div class="px-6 py-3.5 border-t border-hairline/25 flex items-center justify-end gap-3">
                 <button type="button" id="cancelTncModalBtn"

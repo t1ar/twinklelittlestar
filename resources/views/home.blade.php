@@ -2,7 +2,7 @@
     <div class="py-6 sm:py-8 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-[1fr_270px] xl:grid-cols-[1fr_300px] gap-6">
         <div class="space-y-4 min-w-0">
             <!-- Stitch Feed Toolbar -->
-            <x-feed-toolbar :view-mode="$viewMode" :show-mobile-create-community="true" />
+            <x-feed-toolbar :view-mode="$viewMode" :show-feed-tabs="true" :active-feed="$activeFeed" />
 
             @forelse ($posts as $post)
                 <x-post-card
@@ -16,7 +16,23 @@
                     <svg class="w-8 h-8 text-accent mx-auto opacity-80" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/>
                     </svg>
-                    <p class="text-sm text-ink">No posts yet. Join or create a community to start posting!</p>
+                    @if ($activeFeed === 'followed')
+                        <p class="text-sm text-ink">
+                            {{ $hasFollowedCommunities ? 'No posts from your followed communities yet.' : "You haven't followed any communities yet." }}
+                        </p>
+                        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                            <a href="{{ route('communities.index') }}"
+                               class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold btn-glow">
+                                Explore Communities
+                            </a>
+                            <a href="{{ route('home') }}"
+                               class="px-4 py-2 rounded-lg bg-surface-alt border border-hairline/25 text-ink text-xs font-semibold nav-hover-gold">
+                                View Latest
+                            </a>
+                        </div>
+                    @else
+                        <p class="text-sm text-ink">No posts yet. Join or create a community to start posting!</p>
+                    @endif
                 </div>
             @endforelse
 

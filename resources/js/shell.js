@@ -120,16 +120,31 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // 3. Dropdown Notifications & Profile (stopImmediatePropagation agar tidak bentrok)
+    // 3. Dropdown Create, Notifications & Profile (stopImmediatePropagation agar tidak bentrok)
+    const createMenuBtn = document.getElementById('createMenuBtn');
+    const createDropdown = document.getElementById('createDropdown');
     const notifBtn = document.getElementById('notifBtn');
     const notifDropdown = document.getElementById('notifDropdown');
     const profileMenuBtn = document.getElementById('profileMenuBtn');
     const profileDropdown = document.getElementById('profileDropdown');
 
+    createMenuBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        notifDropdown?.classList.add('hidden');
+        profileDropdown?.classList.add('hidden');
+        const willOpen = createDropdown?.classList.contains('hidden');
+        createDropdown?.classList.toggle('hidden');
+        createMenuBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+
     notifBtn?.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+        createDropdown?.classList.add('hidden');
+        createMenuBtn?.setAttribute('aria-expanded', 'false');
         profileDropdown?.classList.add('hidden');
         notifDropdown?.classList.toggle('hidden');
     });
@@ -138,8 +153,14 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+        createDropdown?.classList.add('hidden');
+        createMenuBtn?.setAttribute('aria-expanded', 'false');
         notifDropdown?.classList.add('hidden');
         profileDropdown?.classList.toggle('hidden');
+    });
+
+    createDropdown?.addEventListener('click', (e) => {
+        e.stopPropagation();
     });
 
     notifDropdown?.addEventListener('click', (e) => {
@@ -151,8 +172,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('click', () => {
+        createDropdown?.classList.add('hidden');
+        createMenuBtn?.setAttribute('aria-expanded', 'false');
         notifDropdown?.classList.add('hidden');
         profileDropdown?.classList.add('hidden');
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            createDropdown?.classList.add('hidden');
+            createMenuBtn?.setAttribute('aria-expanded', 'false');
+        }
     });
 
     // 4. Mobile Sidebar
@@ -708,14 +738,45 @@ document.addEventListener('DOMContentLoaded', () => {
             body.appendChild(avatarWrap);
 
             const nameWrap = document.createElement('div');
+            const nameRow = document.createElement('div');
+            nameRow.className = 'flex flex-wrap items-center gap-1.5 min-w-0';
+
             const nameLink = document.createElement('a');
             nameLink.href = data.url;
-            nameLink.className = 'block font-bold text-sm text-ink-strong hover:text-accent transition-colors truncate';
+            nameLink.className = 'font-bold text-sm text-ink-strong hover:text-accent transition-colors truncate';
             nameLink.textContent = data.name;
+            nameRow.appendChild(nameLink);
+
+            if (data.is_developer) {
+                const devBadge = document.createElement('span');
+                devBadge.title = 'Developer';
+                devBadge.className = 'badge-role-dev inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/50 shrink-0';
+
+                const svgNS = 'http://www.w3.org/2000/svg';
+                const icon = document.createElementNS(svgNS, 'svg');
+                icon.setAttribute('class', 'w-3 h-3 shrink-0');
+                icon.setAttribute('fill', 'none');
+                icon.setAttribute('stroke', 'currentColor');
+                icon.setAttribute('stroke-width', '2.2');
+                icon.setAttribute('viewBox', '0 0 24 24');
+                icon.setAttribute('aria-hidden', 'true');
+
+                const path = document.createElementNS(svgNS, 'path');
+                path.setAttribute('stroke-linecap', 'round');
+                path.setAttribute('stroke-linejoin', 'round');
+                path.setAttribute('d', 'M6 7l5 5-5 5M12 17h6');
+                icon.appendChild(path);
+
+                const label = document.createElement('span');
+                label.textContent = 'DEV';
+                devBadge.append(icon, label);
+                nameRow.appendChild(devBadge);
+            }
+
             const handle = document.createElement('div');
             handle.className = 'font-mono text-[11px] text-ink-muted truncate';
             handle.textContent = `@${String(data.username || '').replace(/^@/, '')}`;
-            nameWrap.append(nameLink, handle);
+            nameWrap.append(nameRow, handle);
             body.appendChild(nameWrap);
 
             if (data.bio) {
@@ -843,6 +904,534 @@ document.addEventListener('DOMContentLoaded', () => {
         hoverCard.addEventListener('mouseleave', (e) => {
             if (activeTrigger && activeTrigger.contains(e.relatedTarget)) return;
             scheduleClose();
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Global Fuzzy Search (Desktop + Mobile)
+    // ------------------------------------------------------------------
+    initGlobalSearch();
+
+    function initGlobalSearch() {
+        const roots = Array.from(document.querySelectorAll('[data-global-search-root]'));
+        if (roots.length === 0) return;
+
+        const RECENT_KEY = 'twinkle_recent_searches';
+        const MAX_RECENT = 6;
+        const cache = new Map();
+
+        const mobileOverlay = document.getElementById('mobileSearchOverlay');
+        const mobileToggle = document.getElementById('mobileSearchToggle');
+        const closeMobileBtn = document.getElementById('closeMobileSearchBtn');
+        const desktopInput = document.getElementById('searchFeedInputDesktop');
+        const mobileInput = document.getElementById('searchFeedInputMobile');
+
+        function loadRecent() {
+            try {
+                const raw = localStorage.getItem(RECENT_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x.trim() !== '') : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveRecent(query) {
+            const cleaned = String(query || '').trim();
+            if (!cleaned) return;
+            try {
+                const list = loadRecent().filter((item) => item.toLowerCase() !== cleaned.toLowerCase());
+                list.unshift(cleaned);
+                localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, MAX_RECENT)));
+            } catch {
+                // ignore storage failures
+            }
+        }
+
+        function removeRecent(query) {
+            try {
+                const list = loadRecent().filter((item) => item !== query);
+                localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+            } catch {
+                // ignore
+            }
+        }
+
+        function clearRecent() {
+            try {
+                localStorage.removeItem(RECENT_KEY);
+            } catch {
+                // ignore
+            }
+        }
+
+        function appendHighlighted(parent, text, term) {
+            const str = String(text ?? '');
+            const cleanTerm = String(term ?? '').trim();
+            if (!cleanTerm) {
+                parent.appendChild(document.createTextNode(str));
+                return;
+            }
+
+            const words = cleanTerm
+                .split(/\s+/)
+                .filter((w) => w.length >= 2)
+                .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+            const patternStr = words.length > 0
+                ? words.join('|')
+                : cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+            if (!patternStr) {
+                parent.appendChild(document.createTextNode(str));
+                return;
+            }
+
+            const regex = new RegExp(`(${patternStr})`, 'gi');
+            let lastIndex = 0;
+            let match;
+
+            while ((match = regex.exec(str)) !== null) {
+                if (match.index > lastIndex) {
+                    parent.appendChild(document.createTextNode(str.slice(lastIndex, match.index)));
+                }
+                const mark = document.createElement('mark');
+                mark.className = 'bg-accent/25 text-ink-strong rounded px-0.5';
+                mark.textContent = match[0];
+                parent.appendChild(mark);
+                lastIndex = regex.lastIndex;
+                if (match[0].length === 0) break;
+            }
+
+            if (lastIndex < str.length) {
+                parent.appendChild(document.createTextNode(str.slice(lastIndex)));
+            }
+        }
+
+        function makeAvatar(avatarUrl, initials, roundedClass) {
+            const wrap = document.createElement('span');
+            wrap.className = `w-7 h-7 ${roundedClass} overflow-hidden bg-surface-alt border border-hairline/25 flex items-center justify-center text-accent font-bold text-[11px] shrink-0`;
+            if (avatarUrl) {
+                const img = document.createElement('img');
+                img.src = avatarUrl;
+                img.alt = '';
+                img.className = 'w-full h-full object-cover';
+                wrap.appendChild(img);
+            } else {
+                wrap.textContent = initials || 'T';
+            }
+            return wrap;
+        }
+
+        function makeDevBadge() {
+            const devBadge = document.createElement('span');
+            devBadge.title = 'Developer';
+            devBadge.className = 'badge-role-dev inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/50 shrink-0';
+            devBadge.textContent = 'DEV';
+            return devBadge;
+        }
+
+        function openMobileOverlay() {
+            if (!mobileOverlay) return;
+            mobileOverlay.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => mobileInput?.focus(), 20);
+        }
+
+        function closeMobileOverlay() {
+            if (!mobileOverlay) return;
+            mobileOverlay.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        mobileToggle?.addEventListener('click', openMobileOverlay);
+        closeMobileBtn?.addEventListener('click', closeMobileOverlay);
+        mobileOverlay?.addEventListener('click', (e) => {
+            if (e.target === mobileOverlay) closeMobileOverlay();
+        });
+
+        roots.forEach((root) => {
+            const form = root.querySelector('form');
+            const input = root.querySelector('[data-global-search-input]');
+            const clearBtn = root.querySelector('[data-global-search-clear]');
+            const dropdown = root.querySelector('[data-global-search-dropdown]');
+            const suggestUrl = root.getAttribute('data-suggest-url');
+            const searchUrl = root.getAttribute('data-search-url');
+
+            if (!form || !input || !dropdown || !suggestUrl || !searchUrl) return;
+
+            let debounceTimer = null;
+            let abortController = null;
+            let activeIndex = -1;
+
+            function updateClearVisibility() {
+                if (!clearBtn) return;
+                clearBtn.classList.toggle('hidden', input.value.trim() === '');
+            }
+
+            function hideDropdown() {
+                dropdown.classList.add('hidden');
+                activeIndex = -1;
+            }
+
+            function showDropdown() {
+                dropdown.classList.remove('hidden');
+            }
+
+            function getOptions() {
+                return Array.from(dropdown.querySelectorAll('[data-search-option]'));
+            }
+
+            function highlightOption(index) {
+                const options = getOptions();
+                options.forEach((opt, i) => {
+                    opt.classList.toggle('bg-accent/15', i === index);
+                    opt.setAttribute('aria-selected', i === index ? 'true' : 'false');
+                });
+                activeIndex = index;
+                if (options[index]) {
+                    options[index].scrollIntoView({ block: 'nearest' });
+                }
+            }
+
+            function renderLoading() {
+                dropdown.replaceChildren();
+                const box = document.createElement('div');
+                box.className = 'p-3 space-y-2.5';
+                for (let i = 0; i < 3; i++) {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center gap-2.5 animate-pulse';
+                    const circle = document.createElement('div');
+                    circle.className = 'w-7 h-7 rounded-full bg-surface-alt';
+                    const bar = document.createElement('div');
+                    bar.className = 'h-3 flex-1 rounded bg-surface-alt';
+                    row.append(circle, bar);
+                    box.appendChild(row);
+                }
+                dropdown.appendChild(box);
+                showDropdown();
+            }
+
+            function renderRecent() {
+                const recent = loadRecent();
+                dropdown.replaceChildren();
+
+                if (recent.length === 0) {
+                    const tip = document.createElement('div');
+                    tip.className = 'px-3.5 py-3 text-xs text-ink-muted';
+                    tip.textContent = 'Tip: prefix with t/ for communities or @ for users.';
+                    dropdown.appendChild(tip);
+                    showDropdown();
+                    return;
+                }
+
+                const header = document.createElement('div');
+                header.className = 'flex items-center justify-between px-3.5 py-2 border-b border-hairline/15 text-[11px] font-bold uppercase tracking-wider text-ink-muted';
+                const title = document.createElement('span');
+                title.textContent = 'Recent Searches';
+                const clr = document.createElement('button');
+                clr.type = 'button';
+                clr.className = 'text-accent hover:underline font-semibold normal-case tracking-normal cursor-pointer';
+                clr.textContent = 'Clear';
+                clr.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    clearRecent();
+                    renderRecent();
+                });
+                header.append(title, clr);
+                dropdown.appendChild(header);
+
+                const list = document.createElement('div');
+                list.className = 'py-1';
+                recent.forEach((item) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-2 px-3.5 py-2 hover:bg-surface-alt transition-colors';
+
+                    const link = document.createElement('a');
+                    link.href = `${searchUrl}?q=${encodeURIComponent(item)}`;
+                    link.setAttribute('data-search-option', 'true');
+                    link.className = 'flex-1 min-w-0 text-xs text-ink-strong truncate';
+                    link.textContent = item;
+                    link.addEventListener('click', () => saveRecent(item));
+
+                    const rm = document.createElement('button');
+                    rm.type = 'button';
+                    rm.setAttribute('aria-label', `Remove ${item}`);
+                    rm.className = 'text-ink-muted hover:text-ink-strong px-1 text-sm leading-none cursor-pointer';
+                    rm.textContent = '×';
+                    rm.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        removeRecent(item);
+                        renderRecent();
+                    });
+
+                    row.append(link, rm);
+                    list.appendChild(row);
+                });
+                dropdown.appendChild(list);
+                showDropdown();
+            }
+
+            function renderSuggestions(data) {
+                dropdown.replaceChildren();
+                activeIndex = -1;
+
+                const communities = data.communities || [];
+                const users = data.users || [];
+                const posts = data.posts || [];
+                const term = data.term || '';
+                const raw = data.raw || input.value.trim();
+
+                if (communities.length === 0 && users.length === 0 && posts.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'px-4 py-4 text-center space-y-1';
+                    const p1 = document.createElement('p');
+                    p1.className = 'text-xs font-medium text-ink-strong';
+                    p1.textContent = `No matches for "${raw}"`;
+                    const p2 = document.createElement('p');
+                    p2.className = 'text-[11px] text-ink-muted';
+                    p2.textContent = 'Try a shorter keyword, t/ for communities, or @ for users.';
+                    empty.append(p1, p2);
+                    dropdown.appendChild(empty);
+                    showDropdown();
+                    return;
+                }
+
+                const addSectionHeader = (label) => {
+                    const h = document.createElement('div');
+                    h.className = 'px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted bg-surface-alt/60 border-y border-hairline/10';
+                    h.textContent = label;
+                    dropdown.appendChild(h);
+                };
+
+                if (communities.length > 0) {
+                    addSectionHeader('Communities');
+                    communities.forEach((c) => {
+                        const a = document.createElement('a');
+                        a.href = c.url;
+                        a.setAttribute('data-search-option', 'true');
+                        a.className = 'flex items-center gap-2.5 px-3.5 py-2 nav-hover-gold transition-colors';
+                        a.addEventListener('click', () => saveRecent(raw));
+
+                        a.appendChild(makeAvatar(c.avatar_url, c.initials, 'rounded-lg'));
+
+                        const meta = document.createElement('div');
+                        meta.className = 'min-w-0 flex-1';
+
+                        const top = document.createElement('div');
+                        top.className = 'flex items-center gap-1.5 text-xs font-semibold text-ink-strong truncate';
+                        const slugSpan = document.createElement('span');
+                        slugSpan.appendChild(document.createTextNode('t/'));
+                        appendHighlighted(slugSpan, c.name, term);
+                        top.appendChild(slugSpan);
+
+                        if (c.visibility === 'private') {
+                            const priv = document.createElement('span');
+                            priv.className = 'badge-role-purple px-1.5 py-0.5 text-[9px] font-bold uppercase rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/40 shrink-0';
+                            priv.textContent = 'Private';
+                            top.appendChild(priv);
+                        }
+
+                        const sub = document.createElement('div');
+                        sub.className = 'font-mono text-[11px] text-ink-muted truncate tabular-nums';
+                        sub.textContent = `${c.members_count} members`;
+
+                        meta.append(top, sub);
+                        a.appendChild(meta);
+                        dropdown.appendChild(a);
+                    });
+                }
+
+                if (users.length > 0) {
+                    addSectionHeader('Users');
+                    users.forEach((u) => {
+                        const a = document.createElement('a');
+                        a.href = u.url;
+                        a.setAttribute('data-search-option', 'true');
+                        a.className = 'flex items-center gap-2.5 px-3.5 py-2 nav-hover-gold transition-colors';
+                        a.addEventListener('click', () => saveRecent(raw));
+
+                        a.appendChild(makeAvatar(u.avatar_url, u.initials, 'rounded-full'));
+
+                        const meta = document.createElement('div');
+                        meta.className = 'min-w-0 flex-1';
+
+                        const top = document.createElement('div');
+                        top.className = 'flex items-center gap-1.5 text-xs font-semibold text-ink-strong truncate';
+                        const nameSpan = document.createElement('span');
+                        appendHighlighted(nameSpan, u.name, term);
+                        top.appendChild(nameSpan);
+
+                        if (u.is_developer) {
+                            top.appendChild(makeDevBadge());
+                        }
+                        if (u.is_site_banned) {
+                            const banned = document.createElement('span');
+                            banned.className = 'badge-role-rose px-1.5 py-0.5 text-[9px] font-bold uppercase rounded-full bg-rose-500/15 text-rose-300 border border-rose-400/40 shrink-0';
+                            banned.textContent = 'Banned';
+                            top.appendChild(banned);
+                        }
+
+                        const sub = document.createElement('div');
+                        sub.className = 'font-mono text-[11px] text-ink-muted truncate';
+                        sub.appendChild(document.createTextNode('@'));
+                        appendHighlighted(sub, u.username, term);
+
+                        meta.append(top, sub);
+                        a.appendChild(meta);
+                        dropdown.appendChild(a);
+                    });
+                }
+
+                if (posts.length > 0) {
+                    addSectionHeader('Posts');
+                    posts.forEach((p) => {
+                        const a = document.createElement('a');
+                        a.href = p.url;
+                        a.setAttribute('data-search-option', 'true');
+                        a.className = 'block px-3.5 py-2 nav-hover-gold transition-colors';
+                        a.addEventListener('click', () => saveRecent(raw));
+
+                        const titleDiv = document.createElement('div');
+                        titleDiv.className = 'text-xs font-medium text-ink-strong truncate';
+                        appendHighlighted(titleDiv, p.title, term);
+
+                        const sub = document.createElement('div');
+                        sub.className = 'font-mono text-[10px] text-ink-muted truncate tabular-nums mt-0.5';
+                        sub.textContent = `t/${p.community_name} · ${p.score} pts · ${p.comments_count} comments`;
+
+                        a.append(titleDiv, sub);
+                        dropdown.appendChild(a);
+                    });
+                }
+
+                const footer = document.createElement('a');
+                footer.href = `${searchUrl}?q=${encodeURIComponent(raw)}`;
+                footer.setAttribute('data-search-option', 'true');
+                footer.className = 'block px-3.5 py-2.5 text-center text-xs font-semibold text-accent border-t border-hairline/15 hover:bg-surface-alt transition-colors';
+                footer.textContent = `See all results for "${raw}" →`;
+                footer.addEventListener('click', () => saveRecent(raw));
+                dropdown.appendChild(footer);
+
+                showDropdown();
+            }
+
+            async function fetchSuggestions(raw) {
+                const key = raw.trim().toLowerCase();
+                if (!key) {
+                    renderRecent();
+                    return;
+                }
+
+                if (cache.has(key)) {
+                    renderSuggestions(cache.get(key));
+                    return;
+                }
+
+                if (abortController) abortController.abort();
+                abortController = new AbortController();
+                renderLoading();
+
+                try {
+                    const res = await fetch(`${suggestUrl}?q=${encodeURIComponent(raw)}`, {
+                        headers: { Accept: 'application/json' },
+                        credentials: 'same-origin',
+                        signal: abortController.signal,
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    cache.set(key, data);
+                    if (input.value.trim().toLowerCase() === key) {
+                        renderSuggestions(data);
+                    }
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+
+            updateClearVisibility();
+
+            input.addEventListener('focus', () => {
+                if (input.value.trim() === '') {
+                    renderRecent();
+                } else {
+                    fetchSuggestions(input.value);
+                }
+            });
+
+            input.addEventListener('input', () => {
+                updateClearVisibility();
+                if (debounceTimer) clearTimeout(debounceTimer);
+                const val = input.value;
+                if (val.trim() === '') {
+                    renderRecent();
+                    return;
+                }
+                debounceTimer = setTimeout(() => fetchSuggestions(val), 200);
+            });
+
+            input.addEventListener('keydown', (e) => {
+                const options = getOptions();
+                if (e.key === 'ArrowDown') {
+                    if (dropdown.classList.contains('hidden')) return;
+                    e.preventDefault();
+                    const next = activeIndex + 1 < options.length ? activeIndex + 1 : 0;
+                    highlightOption(next);
+                } else if (e.key === 'ArrowUp') {
+                    if (dropdown.classList.contains('hidden')) return;
+                    e.preventDefault();
+                    const prev = activeIndex - 1 >= 0 ? activeIndex - 1 : options.length - 1;
+                    highlightOption(prev);
+                } else if (e.key === 'Enter') {
+                    if (activeIndex >= 0 && options[activeIndex]) {
+                        e.preventDefault();
+                        options[activeIndex].click();
+                        window.location.href = options[activeIndex].href;
+                    }
+                } else if (e.key === 'Escape') {
+                    hideDropdown();
+                    if (root.closest('#mobileSearchOverlay')) {
+                        closeMobileOverlay();
+                    } else {
+                        input.blur();
+                    }
+                }
+            });
+
+            clearBtn?.addEventListener('click', () => {
+                input.value = '';
+                updateClearVisibility();
+                renderRecent();
+                input.focus();
+            });
+
+            form.addEventListener('submit', () => {
+                saveRecent(input.value);
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!root.contains(e.target)) {
+                    hideDropdown();
+                }
+            });
+        });
+
+        document.addEventListener('keydown', (e) => {
+            const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+            const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
+
+            if ((e.key === '/' && !isEditable && !e.ctrlKey && !e.metaKey && !e.altKey)
+                || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+                e.preventDefault();
+                if (window.innerWidth < 768 && mobileOverlay) {
+                    openMobileOverlay();
+                } else if (desktopInput) {
+                    desktopInput.focus();
+                    desktopInput.select();
+                }
+            }
         });
     }
 });

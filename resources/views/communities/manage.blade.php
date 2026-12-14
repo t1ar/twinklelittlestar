@@ -24,6 +24,9 @@
                     $tabLabel = match ($tabKey) {
                         'settings' => 'Settings',
                         'roles' => 'Roles',
+                        'rules' => 'Rules (' . $rules->count() . ')',
+                        'links' => 'Links & Buttons (' . $links->count() . ')',
+                        'flairs' => 'Post Flairs (' . $flairs->count() . ')',
                         'members' => 'Members & Bans',
                         'requests' => 'Join Requests (' . $joinRequests->count() . ')',
                         'queue' => 'Post Queue (' . $pendingPosts->count() . ')',
@@ -46,12 +49,18 @@
                         $tabName = match ($tabKey) {
                             'settings' => 'Community Settings',
                             'roles' => 'Custom Roles',
+                            'rules' => 'Rules',
+                            'links' => 'Links & Buttons',
+                            'flairs' => 'Post Flairs',
                             'members' => 'Members & Bans',
                             'requests' => 'Join Requests',
                             'queue' => 'Post Queue',
                             default => ucfirst($tabKey),
                         };
                         $tabCount = match ($tabKey) {
+                            'rules' => $rules->count(),
+                            'links' => $links->count(),
+                            'flairs' => $flairs->count(),
                             'requests' => $joinRequests->count(),
                             'queue' => $pendingPosts->count(),
                             default => null,
@@ -168,12 +177,60 @@
                             </span>
                         </label>
 
+                        <label class="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
+                            <input type="hidden" name="chat_enabled" value="0" />
+                            <input type="checkbox" name="chat_enabled" value="1"
+                                   @checked(old('chat_enabled', $community->chat_enabled))
+                                   class="mt-0.5 rounded bg-surface-alt border-hairline/35 text-accent focus:ring-accent" />
+                            <span>
+                                <span class="font-medium text-ink-strong">Enable Community Group Chat</span>
+                                <span class="block text-xs text-ink-muted">
+                                    Allow community members to chat together in real time.
+                                </span>
+                            </span>
+                        </label>
+
+                        <label class="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
+                            <input type="hidden" name="require_post_flair" value="0" />
+                            <input type="checkbox" name="require_post_flair" value="1"
+                                   @checked(old('require_post_flair', $community->require_post_flair))
+                                   class="mt-0.5 rounded bg-surface-alt border-hairline/35 text-accent focus:ring-accent" />
+                            <span>
+                                <span class="font-medium text-ink-strong">Require a post flair on new posts</span>
+                                <span class="block text-xs text-ink-muted">
+                                    Members must pick a flair when creating posts (when flairs are available).
+                                </span>
+                            </span>
+                        </label>
+
                         <button type="submit"
                                 class="px-5 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-sm font-bold rounded-lg btn-glow cursor-pointer">
                             Save Settings
                         </button>
                     </form>
                 </section>
+
+                @if ($isDeveloper)
+                    <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-danger/35 space-y-3 mt-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-base font-bold text-danger">Developer Danger Zone</h3>
+                                <p class="text-xs text-ink-muted mt-0.5">
+                                    Permanently delete <span class="font-mono text-ink-strong">t/{{ $community->name }}</span> and all of its posts, comments, roles, and uploaded images.
+                                </p>
+                            </div>
+                            <form method="POST" action="{{ route('dev.communities.destroy', $community) }}"
+                                  onsubmit="return confirm('Permanently delete this community and all its content? This cannot be undone.')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit"
+                                        class="px-4 py-2 bg-danger/15 hover:bg-danger/25 text-danger border border-danger/40 text-xs font-bold rounded-lg cursor-pointer">
+                                    Delete Community
+                                </button>
+                            </form>
+                        </div>
+                    </section>
+                @endif
             @elseif ($activeTab === 'roles' && $isAdmin)
                 <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
                     <h3 class="text-lg font-semibold text-ink-strong">Create Custom Moderator Role</h3>
@@ -263,6 +320,333 @@
                         </div>
                     @endforelse
                 </section>
+            @elseif ($activeTab === 'rules' && $isAdmin)
+                <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-lg font-semibold text-ink-strong">Community Rules</h3>
+                            <p class="text-xs text-ink-muted mt-0.5">Shown on the right rail of community, post, and create-post pages with descriptions collapsed by default.</p>
+                        </div>
+                        <span class="font-mono text-xs text-ink-muted tabular-nums">{{ $rules->count() }} / {{ \App\Models\CommunityRule::MAX_PER_COMMUNITY }}</span>
+                    </div>
+
+                    <form method="POST" action="{{ route('communities.rules.store', $community) }}" class="space-y-3">
+                        @csrf
+                        <div>
+                            <label for="rule_title" class="block text-xs font-medium text-ink-strong mb-1">Rule Title</label>
+                            <input id="rule_title" name="title" type="text" maxlength="120" required
+                                   value="{{ old('title') }}"
+                                   placeholder="e.g. Be respectful and constructive"
+                                   class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm" />
+                        </div>
+                        <div>
+                            <label for="rule_description" class="block text-xs font-medium text-ink-strong mb-1">Description (optional)</label>
+                            <textarea id="rule_description" name="description" rows="2" maxlength="1000"
+                                      placeholder="Explain what this rule covers..."
+                                      class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm">{{ old('description') }}</textarea>
+                        </div>
+                        <button type="submit"
+                                class="px-4 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold rounded-lg btn-glow cursor-pointer">
+                            Add Rule
+                        </button>
+                    </form>
+                </section>
+
+                <section class="space-y-3">
+                    @forelse ($rules as $idx => $rule)
+                        <div x-data="{ editing: false }" class="panel-elevated p-4 sm:p-5 rounded-xl border border-hairline/20 space-y-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-xs font-bold text-accent tabular-nums">{{ $idx + 1 }}.</span>
+                                        <h4 class="font-semibold text-sm text-ink-strong">{{ $rule->title }}</h4>
+                                    </div>
+                                    @if ($rule->description)
+                                        <p class="mt-1 text-xs text-ink-muted whitespace-pre-line">{{ $rule->description }}</p>
+                                    @endif
+                                </div>
+
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    @if ($idx > 0)
+                                        <form method="POST" action="{{ route('communities.rules.move', [$community, $rule]) }}">
+                                            @csrf
+                                            <input type="hidden" name="direction" value="up" />
+                                            <button type="submit" aria-label="Move rule up"
+                                                    class="px-2 py-1 rounded bg-surface-alt border border-hairline/25 text-xs text-ink hover:text-accent cursor-pointer">↑</button>
+                                        </form>
+                                    @endif
+                                    @if ($idx < $rules->count() - 1)
+                                        <form method="POST" action="{{ route('communities.rules.move', [$community, $rule]) }}">
+                                            @csrf
+                                            <input type="hidden" name="direction" value="down" />
+                                            <button type="submit" aria-label="Move rule down"
+                                                    class="px-2 py-1 rounded bg-surface-alt border border-hairline/25 text-xs text-ink hover:text-accent cursor-pointer">↓</button>
+                                        </form>
+                                    @endif
+                                    <button type="button" @click="editing = !editing"
+                                            class="px-2.5 py-1 rounded bg-surface-alt border border-hairline/25 text-xs font-semibold text-accent nav-hover-gold cursor-pointer">
+                                        Edit
+                                    </button>
+                                    <form method="POST" action="{{ route('communities.rules.destroy', [$community, $rule]) }}"
+                                          onsubmit="return confirm('Delete this rule?')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="px-2.5 py-1 rounded bg-danger/10 border border-danger/35 text-xs font-semibold text-danger cursor-pointer">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <form x-show="editing" style="display: none;" method="POST" action="{{ route('communities.rules.update', [$community, $rule]) }}"
+                                  class="pt-3 border-t border-hairline/15 space-y-3">
+                                @csrf @method('PUT')
+                                <input type="text" name="title" value="{{ $rule->title }}" maxlength="120" required
+                                       class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm" />
+                                <textarea name="description" rows="2" maxlength="1000"
+                                          class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm">{{ $rule->description }}</textarea>
+                                <div class="flex items-center gap-2">
+                                    <button type="submit" class="px-3.5 py-1.5 bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold rounded-lg btn-glow cursor-pointer">
+                                        Save Rule
+                                    </button>
+                                    <button type="button" @click="editing = false" class="px-3 py-1.5 text-xs text-ink-muted hover:text-ink-strong cursor-pointer">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    @empty
+                        <div class="panel-elevated p-6 rounded-xl border border-hairline/20 text-sm text-ink-muted">
+                            No rules yet. Add your first rule above.
+                        </div>
+                    @endforelse
+                </section>
+            @elseif ($activeTab === 'links' && $isAdmin)
+                <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-lg font-semibold text-ink-strong">Hyperlink Buttons</h3>
+                            <p class="text-xs text-ink-muted mt-0.5">Add external link buttons (e.g. Wiki, Discord, Guidelines) displayed on the community right rail.</p>
+                        </div>
+                        <span class="font-mono text-xs text-ink-muted tabular-nums">{{ $links->count() }} / {{ \App\Models\CommunityLink::MAX_PER_COMMUNITY }}</span>
+                    </div>
+
+                    <form method="POST" action="{{ route('communities.links.store', $community) }}" class="space-y-3">
+                        @csrf
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label for="link_label" class="block text-xs font-medium text-ink-strong mb-1">Button Label</label>
+                                <input id="link_label" name="label" type="text" maxlength="60" required
+                                       value="{{ old('label') }}"
+                                       placeholder="e.g. Community Wiki"
+                                       class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm" />
+                            </div>
+                            <div>
+                                <label for="link_url" class="block text-xs font-medium text-ink-strong mb-1">URL (https:// or http://)</label>
+                                <input id="link_url" name="url" type="url" maxlength="500" required
+                                       value="{{ old('url') }}"
+                                       placeholder="https://example.com"
+                                       class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm" />
+                            </div>
+                            <div>
+                                <label for="link_style" class="block text-xs font-medium text-ink-strong mb-1">Button Style</label>
+                                <select id="link_style" name="style"
+                                        class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm">
+                                    @foreach (\App\Models\CommunityLink::STYLES as $styleKey => $styleLabel)
+                                        <option value="{{ $styleKey }}" @selected(old('style', 'outline') === $styleKey)>{{ $styleLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit"
+                                class="px-4 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold rounded-lg btn-glow cursor-pointer">
+                            Add Button
+                        </button>
+                    </form>
+                </section>
+
+                <section class="space-y-3">
+                    @forelse ($links as $idx => $link)
+                        <div x-data="{ editing: false }" class="panel-elevated p-4 sm:p-5 rounded-xl border border-hairline/20 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-semibold text-sm text-ink-strong">{{ $link->label }}</span>
+                                        <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full border {{ $link->style === 'primary' ? 'bg-accent/15 text-accent border-accent/40' : 'bg-surface-alt text-ink-muted border-hairline/25' }}">
+                                            {{ \App\Models\CommunityLink::STYLES[$link->style] ?? $link->style }}
+                                        </span>
+                                    </div>
+                                    <p class="font-mono text-xs text-ink-muted truncate">{{ $link->url }}</p>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    @if ($idx > 0)
+                                        <form method="POST" action="{{ route('communities.links.move', [$community, $link]) }}">
+                                            @csrf
+                                            <input type="hidden" name="direction" value="up" />
+                                            <button type="submit" aria-label="Move button up"
+                                                    class="px-2 py-1 rounded bg-surface-alt border border-hairline/25 text-xs text-ink hover:text-accent cursor-pointer">↑</button>
+                                        </form>
+                                    @endif
+                                    @if ($idx < $links->count() - 1)
+                                        <form method="POST" action="{{ route('communities.links.move', [$community, $link]) }}">
+                                            @csrf
+                                            <input type="hidden" name="direction" value="down" />
+                                            <button type="submit" aria-label="Move button down"
+                                                    class="px-2 py-1 rounded bg-surface-alt border border-hairline/25 text-xs text-ink hover:text-accent cursor-pointer">↓</button>
+                                        </form>
+                                    @endif
+                                    <button type="button" @click="editing = !editing"
+                                            class="px-2.5 py-1 rounded bg-surface-alt border border-hairline/25 text-xs font-semibold text-accent nav-hover-gold cursor-pointer">
+                                        Edit
+                                    </button>
+                                    <form method="POST" action="{{ route('communities.links.destroy', [$community, $link]) }}"
+                                          onsubmit="return confirm('Remove this button?')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="px-2.5 py-1 rounded bg-danger/10 border border-danger/35 text-xs font-semibold text-danger cursor-pointer">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <form x-show="editing" style="display: none;" method="POST" action="{{ route('communities.links.update', [$community, $link]) }}"
+                                  class="pt-3 border-t border-hairline/15 space-y-3">
+                                @csrf @method('PUT')
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <input type="text" name="label" value="{{ $link->label }}" maxlength="60" required
+                                           class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm" />
+                                    <input type="url" name="url" value="{{ $link->url }}" maxlength="500" required
+                                           class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm" />
+                                    <select name="style"
+                                            class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm">
+                                        @foreach (\App\Models\CommunityLink::STYLES as $styleKey => $styleLabel)
+                                            <option value="{{ $styleKey }}" @selected($link->style === $styleKey)>{{ $styleLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button type="submit" class="px-3.5 py-1.5 bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold rounded-lg btn-glow cursor-pointer">
+                                        Save Button
+                                    </button>
+                                    <button type="button" @click="editing = false" class="px-3 py-1.5 text-xs text-ink-muted hover:text-ink-strong cursor-pointer">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    @empty
+                        <div class="panel-elevated p-6 rounded-xl border border-hairline/20 text-sm text-ink-muted">
+                            No hyperlink buttons yet. Add one above to show quick links on the right rail.
+                        </div>
+                    @endforelse
+                </section>
+            @elseif ($activeTab === 'flairs' && $isAdmin)
+                <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-lg font-semibold text-ink-strong">Post Flairs</h3>
+                            <p class="text-xs text-ink-muted mt-0.5">Categorize posts with colored tags. Enable &ldquo;Require a post flair&rdquo; in Community Settings to make flairs mandatory.</p>
+                        </div>
+                        <span class="font-mono text-xs text-ink-muted tabular-nums">{{ $flairs->count() }} / {{ \App\Models\CommunityFlair::MAX_PER_COMMUNITY }}</span>
+                    </div>
+
+                    <form method="POST" action="{{ route('communities.flairs.store', $community) }}" class="space-y-3">
+                        @csrf
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="flair_name" class="block text-xs font-medium text-ink-strong mb-1">Flair Name</label>
+                                <input id="flair_name" name="name" type="text" maxlength="40" required
+                                       value="{{ old('name') }}"
+                                       placeholder="e.g. Discussion, Showcase, Question"
+                                       class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm" />
+                            </div>
+                            <div>
+                                <label for="flair_color" class="block text-xs font-medium text-ink-strong mb-1">Color</label>
+                                <select id="flair_color" name="color"
+                                        class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm">
+                                    @foreach (\App\Models\CommunityRole::COLORS as $colorKey => $colorLabel)
+                                        <option value="{{ $colorKey }}" @selected(old('color', 'gold') === $colorKey)>{{ $colorLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <label class="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+                            <input type="checkbox" name="is_mod_only" value="1" @checked(old('is_mod_only'))
+                                   class="rounded bg-surface-alt border-hairline/35 text-accent focus:ring-accent" />
+                            <span>Mod-only flair (only moderators and admins can assign this flair)</span>
+                        </label>
+                        <div>
+                            <button type="submit"
+                                    class="px-4 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold rounded-lg btn-glow cursor-pointer">
+                                Create Flair
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="space-y-3">
+                    @forelse ($flairs as $flair)
+                        <div x-data="{ editing: false }" class="panel-elevated p-4 sm:p-5 rounded-xl border border-hairline/20 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <x-flair-badge :flair="$flair" :clickable="false" size="md" />
+                                    @if ($flair->is_mod_only)
+                                        <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full bg-surface-alt text-ink-muted border border-hairline/25">
+                                            Mod-only
+                                        </span>
+                                    @endif
+                                    <span class="font-mono text-xs text-ink-muted tabular-nums">{{ $flair->posts_count }} posts</span>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" @click="editing = !editing"
+                                            class="px-2.5 py-1 rounded bg-surface-alt border border-hairline/25 text-xs font-semibold text-accent nav-hover-gold cursor-pointer">
+                                        Edit
+                                    </button>
+                                    <form method="POST" action="{{ route('communities.flairs.destroy', [$community, $flair]) }}"
+                                          onsubmit="return confirm('Delete this flair? Existing posts will keep their content without this flair.')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="px-2.5 py-1 rounded bg-danger/10 border border-danger/35 text-xs font-semibold text-danger cursor-pointer">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <form x-show="editing" style="display: none;" method="POST" action="{{ route('communities.flairs.update', [$community, $flair]) }}"
+                                  class="pt-3 border-t border-hairline/15 space-y-3">
+                                @csrf @method('PUT')
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <input type="text" name="name" value="{{ $flair->name }}" maxlength="40" required
+                                           class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm" />
+                                    <select name="color"
+                                            class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-sm">
+                                        @foreach (\App\Models\CommunityRole::COLORS as $colorKey => $colorLabel)
+                                            <option value="{{ $colorKey }}" @selected($flair->color === $colorKey)>{{ $colorLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <label class="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+                                    <input type="checkbox" name="is_mod_only" value="1" @checked($flair->is_mod_only)
+                                           class="rounded bg-surface-alt border-hairline/35 text-accent focus:ring-accent" />
+                                    <span>Mod-only flair</span>
+                                </label>
+                                <div class="flex items-center gap-2">
+                                    <button type="submit" class="px-3.5 py-1.5 bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold rounded-lg btn-glow cursor-pointer">
+                                        Save Flair
+                                    </button>
+                                    <button type="button" @click="editing = false" class="px-3 py-1.5 text-xs text-ink-muted hover:text-ink-strong cursor-pointer">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    @empty
+                        <div class="panel-elevated p-6 rounded-xl border border-hairline/20 text-sm text-ink-muted">
+                            No post flairs yet. Create one above so members can tag their posts.
+                        </div>
+                    @endforelse
+                </section>
             @elseif ($activeTab === 'members')
                 <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
                     <h3 class="text-lg font-semibold text-ink-strong">Members ({{ $members->count() }})</h3>
@@ -284,7 +668,10 @@
                                                 Creator
                                             </span>
                                         @endif
-                                        <x-role-badge :is-admin="$badge['is_admin']" :roles="$badge['roles']" />
+                                        <x-role-badge
+                                            :is-developer="$member->isDeveloper()"
+                                            :is-admin="$badge['is_admin']"
+                                            :roles="$badge['roles']" />
                                     </div>
 
                                     @if ($canModTarget)
@@ -303,11 +690,16 @@
                                     @endif
                                 </div>
 
-                                @if ($isAdmin && ! $community->isCreator($member))
+                                @php
+                                    $canEditMemberRoles = $isAdmin
+                                        && (! $member->isDeveloper() || auth()->id() === $member->id)
+                                        && (! $community->isCreator($member) || $isDeveloper);
+                                @endphp
+                                @if ($canEditMemberRoles)
                                     <form method="POST" action="{{ route('communities.members.roles.sync', [$community, $member]) }}" class="space-y-2 pt-2 border-t border-hairline/15">
                                         @csrf @method('PUT')
                                         <div class="flex flex-wrap items-center gap-3 text-xs text-ink">
-                                            @if ($isCreator || ! $badge['is_admin'])
+                                            @if (($isCreator || $isDeveloper || ! $badge['is_admin']) && ! $community->isCreator($member))
                                                 <label class="flex items-center gap-1.5 cursor-pointer text-accent font-semibold">
                                                     <input type="checkbox" name="is_admin" value="1" @checked($badge['is_admin'])
                                                            class="rounded bg-surface border-hairline/35 text-accent" />

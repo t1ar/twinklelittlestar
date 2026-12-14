@@ -58,7 +58,7 @@ class HoverCardController extends Controller
 
         if ($viewer === null) {
             $postsQuery->whereHas('community', fn (Builder $q) => $q->where('visibility', 'public'));
-        } else {
+        } elseif (! $viewer->isDeveloper()) {
             $joinedIds = $viewer->communities()->pluck('communities.id');
             $createdIds = Community::where('creator_id', $viewer->id)->pluck('id');
             $accessiblePrivateIds = $joinedIds->merge($createdIds)->unique()->values();
@@ -95,6 +95,7 @@ class HoverCardController extends Controller
             'joined_human' => $user->created_at?->diffForHumans(),
             'posts_count' => $postsQuery->count(),
             'karma' => $user->totalKarma(),
+            'is_developer' => $user->isDeveloper(),
         ]);
     }
 }

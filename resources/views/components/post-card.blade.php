@@ -30,14 +30,20 @@
                     @endif
                     <span>by {{ $post->user->name }}</span>
                 </a>
-                @if ($authorBadge)
-                    <x-role-badge :is-admin="$authorBadge['is_admin']" :roles="$authorBadge['roles']" />
-                @endif
+                <x-role-badge
+                    :is-developer="$post->user?->isDeveloper() ?? false"
+                    :is-admin="$authorBadge['is_admin'] ?? false"
+                    :roles="$authorBadge['roles'] ?? []" />
                 <span>·</span>
                 <span class="font-mono tabular-nums">{{ $post->created_at->diffForHumans() }}</span>
             </div>
 
             <div>
+                @if ($post->flair)
+                    <div class="mb-1.5">
+                        <x-flair-badge :flair="$post->flair" :community="$post->community" />
+                    </div>
+                @endif
                 <a href="{{ route('posts.show', $post) }}" class="block group">
                     <h3 class="font-semibold text-ink-strong text-lg sm:text-xl tracking-tight group-hover:text-accent transition-colors">
                         {{ $post->title }}
@@ -106,13 +112,19 @@
                         @endif
                         <span>by {{ $post->user->name }}</span>
                     </a>
-                    @if ($authorBadge)
-                        <x-role-badge :is-admin="$authorBadge['is_admin']" :roles="$authorBadge['roles']" />
-                    @endif
+                    <x-role-badge
+                        :is-developer="$post->user?->isDeveloper() ?? false"
+                        :is-admin="$authorBadge['is_admin'] ?? false"
+                        :roles="$authorBadge['roles'] ?? []" />
                     <span>·</span>
                     <span class="font-mono tabular-nums">{{ $post->created_at->diffForHumans() }}</span>
                 </div>
 
+                @if ($post->flair)
+                    <div class="mb-1">
+                        <x-flair-badge :flair="$post->flair" :community="$post->community" />
+                    </div>
+                @endif
                 <a href="{{ route('posts.show', $post) }}" class="block group">
                     <h3 class="font-semibold text-ink-strong text-lg tracking-tight group-hover:text-accent transition-colors">
                         {{ $post->title }}

@@ -22,10 +22,22 @@
                 </div>
             @endif
 
-            <div>
+            <div x-data="{ name: @js((string) old('name', '')) }">
                 <label for="name" class="block text-sm font-medium text-ink-strong">Name</label>
-                <input id="name" name="name" type="text" value="{{ old('name') }}" required autofocus
-                       class="block mt-1 w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg shadow-sm text-sm" />
+                <div class="mt-1 flex items-center rounded-lg bg-surface-alt border border-hairline/25 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent shadow-sm overflow-hidden">
+                    <span class="pl-3 pr-1 text-sm font-mono text-ink-muted select-none">t/</span>
+                    <input id="name" name="name" type="text" x-model="name"
+                           value="{{ old('name') }}" required autofocus minlength="3" maxlength="50"
+                           pattern="[A-Za-z0-9][A-Za-z0-9_]*"
+                           title="Start with a letter or number; letters, numbers, and underscores only (no spaces), e.g. ComName"
+                           placeholder="ComName"
+                           autocomplete="off"
+                           class="block w-full bg-transparent border-0 focus:ring-0 text-ink-strong placeholder-ink-muted text-sm pl-0 pr-3 py-2" />
+                </div>
+                <p class="text-[11px] text-ink-muted mt-1">
+                    No spaces — letters, numbers, and underscores only (e.g. <span class="font-mono text-ink-strong">ComName</span>).
+                    URL: <span class="font-mono text-accent">/t/<span x-text="name || 'ComName'">{{ old('name') ?: 'ComName' }}</span></span>
+                </p>
                 <x-input-error :messages="$errors->get('name')" class="mt-2" />
             </div>
 
