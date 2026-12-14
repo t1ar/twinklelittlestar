@@ -28,10 +28,26 @@ class Post extends Model
     protected static function booted(): void
     {
         static::deleting(function (Post $post): void {
-            $paths = $post->images()
+            $postImagePaths = $post->images()
                 ->get(['path', 'thumb_path'])
-                ->flatMap(fn (PostImage $image) => [$image->path, $image->thumb_path])
+                ->flatMap(fn (PostImage $image) => [$image->path, $image->thumb_path]);
+
+            $tierListImagePaths = TierListItem::query()
+                ->whereHas('tierList', fn ($q) => $q->where('post_id', $post->id))
+                ->whereNotNull('image_path')
+                ->pluck('image_path');
+
+            $commentImagePaths = Comment::query()
+                ->where('post_id', $post->id)
+                ->whereNotNull('image_path')
+                ->get(['image_path', 'image_thumb_path'])
+                ->flatMap(fn (Comment $comment) => [$comment->image_path, $comment->image_thumb_path]);
+
+            $paths = $postImagePaths
+                ->merge($tierListImagePaths)
+                ->merge($commentImagePaths)
                 ->filter()
+                ->unique()
                 ->values()
                 ->all();
 
@@ -56,6 +72,8 @@ class Post extends Model
     public function images()    { return $this->hasMany(PostImage::class)->orderBy('position'); }
     public function reviewer()  { return $this->belongsTo(User::class, 'reviewed_by'); }
     public function flair()     { return $this->belongsTo(CommunityFlair::class, 'flair_id'); }
+    public function poll()      { return $this->hasOne(Poll::class); }
+    public function tierList()  { return $this->hasOne(TierList::class); }
 
     public function scopeApproved(Builder $query): Builder
     {

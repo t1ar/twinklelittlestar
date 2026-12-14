@@ -4,6 +4,49 @@
     $backUrl = $community ? route('communities.show', $community) : route('home');
     $backLabel = $community ? '← Back to t/'.$community->name : '← Back to Home';
     $formAction = $isGlobalCreate ? route('posts.store.global') : route('posts.store', $community);
+
+    $remixSeed = $remixSeed ?? null;
+    $tierColors = $tierColors ?? \App\Models\TierListTier::COLORS;
+    $defaultTiers = $defaultTiers ?? \App\Models\TierListTier::DEFAULT_TIERS;
+    $tierlistLimits = $tierlistLimits ?? [
+        'minTiers' => 2,
+        'maxTiers' => 10,
+        'maxItems' => 30,
+        'maxImages' => 20,
+        'maxUploadKb' => 3072,
+    ];
+
+    $oldPollOptions = old('poll_options');
+    if (! is_array($oldPollOptions) || count($oldPollOptions) < 2) {
+        $oldPollOptions = ['', ''];
+    }
+
+    $oldTierPayload = old('tierlist_payload');
+    $decodedOldTier = is_string($oldTierPayload) ? json_decode($oldTierPayload, true) : null;
+
+    $initialTierlistTitle = is_array($decodedOldTier)
+        ? (string) ($decodedOldTier['title'] ?? '')
+        : (string) ($remixSeed['title'] ?? '');
+    $initialRemixPostId = is_array($decodedOldTier)
+        ? ($decodedOldTier['remixed_from_post_id'] ?? null)
+        : ($remixSeed['remixed_from_post_id'] ?? null);
+    $initialRemixTitle = (string) ($remixSeed['remixed_from_title'] ?? '');
+    $initialTiers = (is_array($decodedOldTier) && ! empty($decodedOldTier['tiers']))
+        ? $decodedOldTier['tiers']
+        : ($remixSeed['tiers'] ?? collect($defaultTiers)->map(fn ($t, $i) => [
+            'client_id' => 'tier_'.($i + 1),
+            'label' => $t['label'],
+            'color' => $t['color'],
+        ])->all());
+    $initialItems = (is_array($decodedOldTier) && isset($decodedOldTier['items']) && is_array($decodedOldTier['items']))
+        ? collect($decodedOldTier['items'])->map(fn ($it, $i) => [
+            'id' => 'item_'.($i + 1),
+            'label' => (string) ($it['label'] ?? ''),
+            'tier_client_id' => $it['tier_client_id'] ?? null,
+            'preview_url' => null,
+            'source_item_id' => $it['source_item_id'] ?? null,
+        ])->all()
+        : ($remixSeed['items'] ?? []);
 @endphp
 
 <x-app-layout>
@@ -12,6 +55,8 @@
             selectedCommunityId: @js((string) old('community_id', $community?->id ?? '')),
             selectedFlairId: @js((string) old('flair_id', '')),
             communityMetaById: @js($communityMetaById ?? []),
+            includePoll: @js((bool) old('include_poll', false)),
+            includeTierlist: @js((bool) old('include_tierlist', $remixSeed !== null)),
             get activeMeta() {
                 return this.communityMetaById[this.selectedCommunityId] || null;
             },
@@ -21,10 +66,22 @@
             get activeRules() {
                 return this.activeMeta ? (this.activeMeta.rules || []) : [];
             },
+            get pollsAllowed() {
+                return !this.activeMeta || this.activeMeta.allow_polls !== false;
+            },
+            get tierlistsAllowed() {
+                return !this.activeMeta || this.activeMeta.allow_tierlists !== false;
+            },
             onCommunityChange() {
                 const valid = this.availableFlairs.some(f => String(f.id) === String(this.selectedFlairId));
                 if (!valid) {
                     this.selectedFlairId = '';
+                }
+                if (!this.pollsAllowed) {
+                    this.includePoll = false;
+                }
+                if (!this.tierlistsAllowed) {
+                    this.includeTierlist = false;
                 }
             }
          }">
@@ -214,6 +271,399 @@
                                 <p x-text="item.name" class="px-2 py-1 text-xs text-ink truncate"></p>
                             </div>
                         </template>
+                    </div>
+                </div>
+
+                {{-- Combinable Interactive Attachments: Poll & Tier List --}}
+                <div class="pt-2 border-t border-hairline/15 space-y-4">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button type="button"
+                                @click="if (pollsAllowed) includePoll = !includePoll"
+                                :disabled="!pollsAllowed"
+                                :class="includePoll && pollsAllowed
+                                    ? 'bg-accent text-accent-ink border-accent font-bold'
+                                    : 'bg-surface-alt text-ink-strong border-hairline/25 hover:border-accent/50'"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                            </svg>
+                            <span x-text="includePoll ? 'Remove Poll' : '+ Add Poll'"></span>
+                        </button>
+
+                        <button type="button"
+                                @click="if (tierlistsAllowed) includeTierlist = !includeTierlist"
+                                :disabled="!tierlistsAllowed"
+                                :class="includeTierlist && tierlistsAllowed
+                                    ? 'bg-accent text-accent-ink border-accent font-bold'
+                                    : 'bg-surface-alt text-ink-strong border-hairline/25 hover:border-accent/50'"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                            </svg>
+                            <span x-text="includeTierlist ? 'Remove Tier List' : '+ Add Tier List'"></span>
+                        </button>
+
+                        <span x-show="!pollsAllowed || !tierlistsAllowed" style="display: none;" class="text-[11px] text-ink-muted">
+                            <span x-show="!pollsAllowed && !tierlistsAllowed">Polls and tier lists are disabled in this community.</span>
+                            <span x-show="!pollsAllowed && tierlistsAllowed">Polls are disabled in this community.</span>
+                            <span x-show="pollsAllowed && !tierlistsAllowed">Tier lists are disabled in this community.</span>
+                        </span>
+                    </div>
+
+                    <input type="hidden" name="include_poll" :value="(includePoll && pollsAllowed) ? '1' : '0'" />
+                    <input type="hidden" name="include_tierlist" :value="(includeTierlist && tierlistsAllowed) ? '1' : '0'" />
+
+                    {{-- Poll Builder --}}
+                    <div x-show="includePoll && pollsAllowed"
+                         style="display: none;"
+                         x-data="{
+                            options: @js(array_values($oldPollOptions)),
+                            duration: @js((string) old('poll_duration', 'none')),
+                            addOption() {
+                                if (this.options.length < 10) {
+                                    this.options.push('');
+                                }
+                            },
+                            removeOption(idx) {
+                                if (this.options.length > 2) {
+                                    this.options.splice(idx, 1);
+                                }
+                            }
+                         }"
+                         class="rounded-xl border border-hairline/25 bg-surface-alt/70 p-4 sm:p-5 space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-ink-strong">Poll Settings</h3>
+                                <p class="text-xs text-ink-muted">2 to 10 options. Voters can change or retract votes while open.</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="poll_question" class="block text-xs font-medium text-ink-strong mb-1">Poll Question (optional — defaults to post title)</label>
+                            <input id="poll_question" name="poll_question" type="text" maxlength="300"
+                                   value="{{ old('poll_question') }}"
+                                   placeholder="Ask a specific question..."
+                                   class="block w-full bg-canvas border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted rounded-lg text-sm" />
+                            <x-input-error :messages="$errors->get('poll_question')" class="mt-1" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-ink-strong">Options</span>
+                                <span class="font-mono text-[11px] text-ink-muted tabular-nums" x-text="options.length + ' / 10'"></span>
+                            </div>
+                            <template x-for="(opt, idx) in options" :key="idx">
+                                <div class="flex items-center gap-2">
+                                    <input type="text"
+                                           name="poll_options[]"
+                                           maxlength="120"
+                                           x-model="options[idx]"
+                                           :required="includePoll && pollsAllowed"
+                                           :disabled="!(includePoll && pollsAllowed)"
+                                           :placeholder="'Option ' + (idx + 1)"
+                                           class="block w-full bg-canvas border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted rounded-lg text-sm" />
+                                    <button type="button"
+                                            x-show="options.length > 2"
+                                            @click="removeOption(idx)"
+                                            class="px-2.5 py-2 rounded-lg border border-hairline/25 text-xs text-ink-muted hover:text-danger cursor-pointer shrink-0">
+                                        Remove
+                                    </button>
+                                </div>
+                            </template>
+                            <button type="button"
+                                    x-show="options.length < 10"
+                                    @click="addOption()"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-canvas border border-hairline/25 hover:border-accent/50 text-xs font-semibold text-accent cursor-pointer">
+                                + Add Option
+                            </button>
+                            <x-input-error :messages="$errors->get('poll_options')" class="mt-1" />
+                            <x-input-error :messages="$errors->get('poll')" class="mt-1" />
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                            <div>
+                                <label class="flex items-start gap-2.5 text-xs text-ink cursor-pointer">
+                                    <input type="checkbox" name="poll_allow_multiple" value="1"
+                                           @checked(old('poll_allow_multiple'))
+                                           class="mt-0.5 rounded bg-canvas border-hairline/35 text-accent focus:ring-accent" />
+                                    <span>
+                                        <span class="font-semibold text-ink-strong block">Allow multiple choices</span>
+                                        <span class="text-ink-muted">Voters can pick more than one option.</span>
+                                    </span>
+                                </label>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label for="poll_duration" class="block text-xs font-medium text-ink-strong">Poll Duration</label>
+                                <select id="poll_duration" name="poll_duration" x-model="duration"
+                                        class="block w-full bg-canvas border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-xs">
+                                    <option value="none">No expiry (open until closed)</option>
+                                    <option value="1d">1 day</option>
+                                    <option value="3d">3 days</option>
+                                    <option value="7d">7 days</option>
+                                    <option value="custom">Custom date &amp; time</option>
+                                </select>
+                                <div x-show="duration === 'custom'" style="display: none;">
+                                    <input type="datetime-local" name="poll_closes_at"
+                                           value="{{ old('poll_closes_at') }}"
+                                           class="block w-full bg-canvas border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-xs" />
+                                    <x-input-error :messages="$errors->get('poll_closes_at')" class="mt-1" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tier List Builder --}}
+                    <div x-show="includeTierlist && tierlistsAllowed"
+                         style="display: none;"
+                         x-data="tierListBuilder({
+                            initialTiers: @js($initialTiers),
+                            initialItems: @js($initialItems),
+                            initialTitle: @js($initialTierlistTitle),
+                            remixedFromPostId: @js($initialRemixPostId),
+                            remixedFromTitle: @js($initialRemixTitle),
+                            colors: @js($tierColors),
+                            limits: @js($tierlistLimits),
+                         })"
+                         class="rounded-xl border border-hairline/25 bg-surface-alt/70 p-4 sm:p-5 space-y-4">
+                        <input type="hidden"
+                               name="tierlist_payload"
+                               :value="(includeTierlist && tierlistsAllowed) ? serializedPayload : ''"
+                               :disabled="!(includeTierlist && tierlistsAllowed)" />
+                        <div x-ref="tierlistFileInputs" class="hidden"></div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-ink-strong">Tier List Maker</h3>
+                                <p class="text-xs text-ink-muted">Drag tiles or tap any item to assign it to a tier. At least 2 items total and 1 ranked item required.</p>
+                            </div>
+                            <span class="font-mono text-[11px] text-ink-muted tabular-nums"
+                                  x-text="tiers.length + ' tiers · ' + items.length + '/' + limits.maxItems + ' items'"></span>
+                        </div>
+
+                        <template x-if="remixedFromPostId">
+                            <div class="rounded-lg bg-accent/10 border border-accent/30 px-3 py-2 text-xs text-accent flex items-center justify-between gap-2">
+                                <span>
+                                    Remixing template<span x-show="remixedFromTitle" x-text="': ' + remixedFromTitle"></span> — all items start in Unranked.
+                                </span>
+                            </div>
+                        </template>
+
+                        <div>
+                            <label for="tierlist_title" class="block text-xs font-medium text-ink-strong mb-1">Tier List Heading (optional)</label>
+                            <input id="tierlist_title" type="text" maxlength="200" x-model="title"
+                                   placeholder="e.g. Best Boss Fights Ranked"
+                                   class="block w-full bg-canvas border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted rounded-lg text-sm" />
+                        </div>
+
+                        {{-- Tier Rows --}}
+                        <div class="rounded-lg overflow-hidden border border-hairline/25 divide-y divide-hairline/20 bg-canvas/70">
+                            <template x-for="(tier, tIdx) in tiers" :key="tier.client_id">
+                                <div class="flex flex-col sm:flex-row items-stretch"
+                                     @dragover="onDragOverTier($event, tier.client_id)"
+                                     @dragleave="if (dragOverTierId === tier.client_id) dragOverTierId = undefined"
+                                     @drop="onDropOnTier($event, tier.client_id)"
+                                     :class="dragOverTierId === tier.client_id ? 'ring-2 ring-inset ring-accent bg-accent/5' : ''">
+                                    {{-- Tier Label & Controls --}}
+                                    <div class="sm:w-32 shrink-0 flex flex-col justify-between p-2 gap-1.5 border-b sm:border-b-0 sm:border-r border-hairline/20"
+                                         :class="tierBadgeClasses(tier.color)">
+                                        <input type="text"
+                                               maxlength="40"
+                                               x-model="tier.label"
+                                               aria-label="Tier label"
+                                               class="w-full bg-black/20 border border-white/25 rounded px-1.5 py-1 text-center text-xs font-bold text-current placeholder-white/70 focus:outline-none focus:ring-1 focus:ring-white" />
+
+                                        <div class="flex items-center justify-center gap-1 relative">
+                                            <button type="button"
+                                                    @click="colorPickerTierId = (colorPickerTierId === tier.client_id ? null : tier.client_id)"
+                                                    title="Change row color"
+                                                    class="px-1.5 py-0.5 rounded bg-black/25 hover:bg-black/40 text-[10px] font-semibold cursor-pointer">
+                                                Color
+                                            </button>
+                                            <button type="button"
+                                                    @click="moveTier(tIdx, -1)"
+                                                    :disabled="tIdx === 0"
+                                                    title="Move up"
+                                                    class="px-1.5 py-0.5 rounded bg-black/25 hover:bg-black/40 text-[10px] cursor-pointer disabled:opacity-40">↑</button>
+                                            <button type="button"
+                                                    @click="moveTier(tIdx, 1)"
+                                                    :disabled="tIdx === tiers.length - 1"
+                                                    title="Move down"
+                                                    class="px-1.5 py-0.5 rounded bg-black/25 hover:bg-black/40 text-[10px] cursor-pointer disabled:opacity-40">↓</button>
+                                            <button type="button"
+                                                    x-show="tiers.length > limits.minTiers"
+                                                    @click="removeTier(tier.client_id)"
+                                                    title="Delete row"
+                                                    class="px-1.5 py-0.5 rounded bg-black/25 hover:bg-rose-700 text-[10px] cursor-pointer">✕</button>
+
+                                            <div x-show="colorPickerTierId === tier.client_id"
+                                                 @click.outside="if (colorPickerTierId === tier.client_id) colorPickerTierId = null"
+                                                 style="display: none;"
+                                                 class="absolute left-0 top-7 z-20 p-2 rounded-lg bg-surface border border-hairline/30 shadow-lg flex flex-wrap gap-1.5 w-36">
+                                                <template x-for="c in colors" :key="c">
+                                                    <button type="button"
+                                                            @click="setTierColor(tier.client_id, c)"
+                                                            :class="[tierSwatchClasses(c), tier.color === c ? 'ring-2 ring-white' : '']"
+                                                            class="w-5 h-5 rounded-full cursor-pointer"></button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- Tier Items Drop Area --}}
+                                    <div class="flex-1 p-2 min-h-[76px] flex flex-wrap items-center gap-2">
+                                        <template x-for="item in itemsForTier(tier.client_id)" :key="item.id">
+                                            <div draggable="true"
+                                                 @dragstart="onDragStart($event, item.id)"
+                                                 @dragend="onDragEnd()"
+                                                 @dragover.prevent
+                                                 @drop="onDropOnItem($event, item.id)"
+                                                 @click="selectItem(item.id)"
+                                                 :class="selectedItemId === item.id ? 'ring-2 ring-accent' : 'border-hairline/30'"
+                                                 class="relative group cursor-grab active:cursor-grabbing rounded-md border bg-surface overflow-hidden shrink-0 select-none">
+                                                <template x-if="item.preview_url">
+                                                    <div class="w-16 h-16 relative">
+                                                        <img :src="item.preview_url" :alt="item.label || 'Tile'" class="w-full h-full object-cover pointer-events-none" />
+                                                        <span x-show="item.label" x-text="item.label"
+                                                              class="absolute inset-x-0 bottom-0 px-1 py-0.5 bg-canvas/85 text-[10px] font-semibold text-ink-strong text-center truncate"></span>
+                                                    </div>
+                                                </template>
+                                                <template x-if="!item.preview_url">
+                                                    <div class="min-w-[64px] max-w-[120px] h-16 px-2 flex items-center justify-center text-center text-xs font-semibold text-ink-strong break-words"
+                                                         x-text="item.label"></div>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <span x-show="itemsForTier(tier.client_id).length === 0"
+                                              class="text-xs text-ink-muted italic px-2">
+                                            Drop items here
+                                        </span>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <button type="button"
+                                    x-show="tiers.length < limits.maxTiers"
+                                    @click="addTier()"
+                                    class="px-3 py-1.5 rounded-lg bg-canvas border border-hairline/25 hover:border-accent/50 text-xs font-semibold text-accent cursor-pointer">
+                                + Add Tier Row
+                            </button>
+                            <span class="text-[11px] text-ink-muted" x-show="rankedCount === 0">
+                                Place at least 1 item in a tier row.
+                            </span>
+                        </div>
+
+                        {{-- Selected Item Quick-Move & Edit Bar --}}
+                        <div x-show="selectedItem"
+                             style="display: none;"
+                             class="rounded-lg border border-accent/35 bg-accent/10 p-3 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-ink-strong">Selected Item Controls</span>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button"
+                                            @click="shiftItemInTier(selectedItem.id, -1)"
+                                            class="px-2 py-1 rounded bg-canvas border border-hairline/25 text-xs text-ink-strong cursor-pointer">← Left</button>
+                                    <button type="button"
+                                            @click="shiftItemInTier(selectedItem.id, 1)"
+                                            class="px-2 py-1 rounded bg-canvas border border-hairline/25 text-xs text-ink-strong cursor-pointer">Right →</button>
+                                    <button type="button"
+                                            @click="removeItem(selectedItem.id)"
+                                            class="px-2 py-1 rounded bg-danger/15 border border-danger/35 text-xs text-danger font-semibold cursor-pointer">Remove</button>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="text"
+                                       maxlength="80"
+                                       :value="selectedItem ? selectedItem.label : ''"
+                                       @input="if (selectedItem) selectedItem.label = $event.target.value"
+                                       placeholder="Optional caption / label"
+                                       class="flex-1 min-w-[180px] bg-canvas border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-xs py-1.5 px-2.5" />
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] text-ink-muted mr-1">Move to:</span>
+                                <template x-for="t in tiers" :key="t.client_id">
+                                    <button type="button"
+                                            @click="moveItemToTier(selectedItem.id, t.client_id)"
+                                            :class="selectedItem && selectedItem.tier_client_id === t.client_id ? 'ring-2 ring-accent' : 'opacity-85 hover:opacity-100'"
+                                            class="px-2.5 py-1 rounded text-xs font-bold border cursor-pointer"
+                                            x-text="t.label"></button>
+                                </template>
+                                <button type="button"
+                                        @click="moveItemToTier(selectedItem.id, null)"
+                                        :class="selectedItem && !selectedItem.tier_client_id ? 'ring-2 ring-accent bg-surface' : 'bg-canvas'"
+                                        class="px-2.5 py-1 rounded text-xs font-semibold border border-hairline/30 text-ink-muted cursor-pointer">
+                                    Unranked
+                                </button>
+                            </div>
+                        </div>
+
+                        {{-- Unranked Pool + Add Controls --}}
+                        <div class="rounded-lg border border-dashed border-hairline/35 bg-canvas/50 p-3 space-y-3"
+                             @dragover="onDragOverTier($event, null)"
+                             @dragleave="if (dragOverTierId === null) dragOverTierId = undefined"
+                             @drop="onDropOnTier($event, null)"
+                             :class="dragOverTierId === null ? 'ring-2 ring-accent bg-accent/5' : ''">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-ink-strong">
+                                    Unranked Pool (<span x-text="unrankedItems.length"></span>)
+                                </span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div class="flex items-center gap-1.5">
+                                        <input type="text"
+                                               maxlength="80"
+                                               x-model="newTextItem"
+                                               @keydown.enter.prevent="addTextItem()"
+                                               placeholder="Add text card..."
+                                               class="w-36 sm:w-44 bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted rounded-lg text-xs py-1.5 px-2.5" />
+                                        <button type="button"
+                                                @click="addTextItem()"
+                                                class="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-soft text-accent-ink text-xs font-bold cursor-pointer">
+                                            Add
+                                        </button>
+                                    </div>
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-hairline/30 hover:border-accent/50 text-xs font-semibold text-ink-strong cursor-pointer">
+                                        <span>+ Image Tiles</span>
+                                        <input type="file" multiple accept="image/jpeg,image/png,image/webp"
+                                               @change="handleImageFiles($event)"
+                                               class="hidden" />
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap gap-2 min-h-[64px] items-center">
+                                <template x-for="item in unrankedItems" :key="item.id">
+                                    <div draggable="true"
+                                         @dragstart="onDragStart($event, item.id)"
+                                         @dragend="onDragEnd()"
+                                         @click="selectItem(item.id)"
+                                         :class="selectedItemId === item.id ? 'ring-2 ring-accent' : 'border-hairline/30'"
+                                         class="relative cursor-grab active:cursor-grabbing rounded-md border bg-surface overflow-hidden shrink-0 select-none">
+                                        <template x-if="item.preview_url">
+                                            <div class="w-16 h-16 relative">
+                                                <img :src="item.preview_url" :alt="item.label || 'Tile'" class="w-full h-full object-cover pointer-events-none" />
+                                                <span x-show="item.label" x-text="item.label"
+                                                      class="absolute inset-x-0 bottom-0 px-1 py-0.5 bg-canvas/85 text-[10px] font-semibold text-ink-strong text-center truncate"></span>
+                                            </div>
+                                        </template>
+                                        <template x-if="!item.preview_url">
+                                            <div class="min-w-[64px] max-w-[120px] h-16 px-2 flex items-center justify-center text-center text-xs font-semibold text-ink-strong break-words"
+                                                 x-text="item.label"></div>
+                                        </template>
+                                    </div>
+                                </template>
+                                <span x-show="unrankedItems.length === 0" class="text-xs text-ink-muted italic">
+                                    Add text cards or image tiles above, then drag or tap to place them into tiers.
+                                </span>
+                            </div>
+                        </div>
+
+                        <p x-show="clientError" x-text="clientError" class="text-xs text-danger font-medium"></p>
+                        <x-input-error :messages="$errors->get('tierlist')" class="mt-1" />
                     </div>
                 </div>
 

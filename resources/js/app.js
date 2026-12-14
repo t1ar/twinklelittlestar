@@ -1,9 +1,15 @@
 import Alpine from 'alpinejs';
 import { registerMessengerStore } from './messages';
+import { registerPollComponents } from './polls';
+import { registerTierListComponents } from './tierlist';
+import { registerCommentComposer } from './comment-composer';
 
 window.Alpine = Alpine;
 
 registerMessengerStore(Alpine);
+registerPollComponents(Alpine);
+registerTierListComponents(Alpine);
+registerCommentComposer(Alpine);
 
 Alpine.data('voteControl', ({ url, initialScore, initialVote }) => ({
     score: Number(initialScore) || 0,

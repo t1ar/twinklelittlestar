@@ -203,6 +203,45 @@
                             </span>
                         </label>
 
+                        <label class="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
+                            <input type="hidden" name="allow_polls" value="0" />
+                            <input type="checkbox" name="allow_polls" value="1"
+                                   @checked(old('allow_polls', $community->allow_polls ?? true))
+                                   class="mt-0.5 rounded bg-surface-alt border-hairline/35 text-accent focus:ring-accent" />
+                            <span>
+                                <span class="font-medium text-ink-strong">Allow Polls in posts</span>
+                                <span class="block text-xs text-ink-muted">
+                                    Let members attach interactive polls to their posts.
+                                </span>
+                            </span>
+                        </label>
+
+                        <label class="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
+                            <input type="hidden" name="allow_tierlists" value="0" />
+                            <input type="checkbox" name="allow_tierlists" value="1"
+                                   @checked(old('allow_tierlists', $community->allow_tierlists ?? true))
+                                   class="mt-0.5 rounded bg-surface-alt border-hairline/35 text-accent focus:ring-accent" />
+                            <span>
+                                <span class="font-medium text-ink-strong">Allow Tier Lists in posts</span>
+                                <span class="block text-xs text-ink-muted">
+                                    Let members create and remix tier lists in their posts.
+                                </span>
+                            </span>
+                        </label>
+
+                        <label class="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
+                            <input type="hidden" name="allow_comment_images" value="0" />
+                            <input type="checkbox" name="allow_comment_images" value="1"
+                                   @checked(old('allow_comment_images', $community->allow_comment_images ?? true))
+                                   class="mt-0.5 rounded bg-surface-alt border-hairline/35 text-accent focus:ring-accent" />
+                            <span>
+                                <span class="font-medium text-ink-strong">Allow images in comments</span>
+                                <span class="block text-xs text-ink-muted">
+                                    Let commenters attach an image to comments and replies.
+                                </span>
+                            </span>
+                        </label>
+
                         <button type="submit"
                                 class="px-5 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-sm font-bold rounded-lg btn-glow cursor-pointer">
                             Save Settings

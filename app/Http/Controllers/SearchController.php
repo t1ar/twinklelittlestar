@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Services\PollService;
 use App\Services\SearchService;
 use App\Services\VoteService;
 use App\Support\FeedViewPreference;
@@ -12,7 +13,7 @@ use Illuminate\View\View;
 
 class SearchController extends Controller
 {
-    public function index(Request $request, SearchService $search, VoteService $votes): View
+    public function index(Request $request, SearchService $search, VoteService $votes, PollService $polls): View
     {
         $viewer = $request->user();
         $rawQuery = (string) $request->query('q', '');
@@ -37,6 +38,7 @@ class SearchController extends Controller
         $users = collect();
         $posts = collect();
         $postVotes = [];
+        $pollPayloads = [];
         $bannedCommunityIds = [];
 
         if ($term !== '') {
@@ -59,6 +61,7 @@ class SearchController extends Controller
             $postCollection = method_exists($posts, 'getCollection') ? $posts->getCollection() : $posts;
             if ($postCollection->isNotEmpty()) {
                 $postVotes = $votes->userVotesFor($viewer, Post::class, $postCollection->pluck('id')->all());
+                $pollPayloads = $polls->presentForPosts($postCollection, $viewer);
                 if ($viewer !== null && ! $viewer->isDeveloper()) {
                     $bannedCommunityIds = $viewer->communityBans()->active()->pluck('community_id')->flip()->all();
                 }
@@ -75,6 +78,7 @@ class SearchController extends Controller
             'users' => $users,
             'posts' => $posts,
             'postVotes' => $postVotes,
+            'pollPayloads' => $pollPayloads,
             'bannedCommunityIds' => $bannedCommunityIds,
             'viewMode' => $viewMode,
         ]);

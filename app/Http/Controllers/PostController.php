@@ -6,25 +6,32 @@ use App\Models\Comment;
 use App\Models\Community;
 use App\Models\CommunityFlair;
 use App\Models\Post;
+use App\Models\TierListTier;
 use App\Services\CommunityPresenceService;
 use App\Services\ContentModerationService;
 use App\Services\DeveloperAuditService;
 use App\Services\NotificationService;
+use App\Services\PollService;
 use App\Services\PostImageService;
 use App\Services\RecentActivityService;
+use App\Services\TierListImageService;
+use App\Services\TierListService;
 use App\Services\VoteService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PostController extends Controller
 {
-    public function create(Request $request, Community $community)
+    public function create(Request $request, Community $community, TierListService $tierLists)
     {
         abort_unless($community->canCreatePost($request->user()), 403);
 
         $community->load(['rules', 'flairs']);
         $communityMetaById = $this->buildCommunityMetaMap(collect([$community]), $request->user());
+        $remixSeed = $this->resolveRemixSeed($request, $tierLists);
 
         return view('posts.create', [
             'community' => $community,
@@ -32,10 +39,14 @@ class PostController extends Controller
             'otherCommunities' => collect(),
             'isGlobalCreate' => false,
             'communityMetaById' => $communityMetaById,
+            'remixSeed' => $remixSeed,
+            'tierColors' => TierListTier::COLORS,
+            'defaultTiers' => TierListTier::DEFAULT_TIERS,
+            'tierlistLimits' => $this->tierlistLimits(),
         ]);
     }
 
-    public function createGlobal(Request $request)
+    public function createGlobal(Request $request, TierListService $tierLists)
     {
         $user = $request->user();
         $bannedIds = $user->isDeveloper() ? collect() : $user->communityBans()->active()->pluck('community_id');
@@ -63,6 +74,7 @@ class PostController extends Controller
         $allEligible = $joinedCommunities->concat($otherCommunities);
         $requestedSlug = trim((string) $request->query('community', ''));
         $oldCommunityId = old('community_id');
+        $remixSeed = $this->resolveRemixSeed($request, $tierLists);
 
         $selectedCommunity = null;
         if ($oldCommunityId !== null && $oldCommunityId !== '') {
@@ -71,6 +83,11 @@ class PostController extends Controller
             $selectedCommunity = $allEligible->first(
                 fn (Community $c) => strcasecmp($c->slug, $requestedSlug) === 0
             );
+        } elseif ($remixSeed !== null && isset($remixSeed['source_community_id'])) {
+            $candidate = $allEligible->firstWhere('id', (int) $remixSeed['source_community_id']);
+            if ($candidate !== null && ($candidate->allow_tierlists ?? true)) {
+                $selectedCommunity = $candidate;
+            }
         }
 
         $communityMetaById = $this->buildCommunityMetaMap($allEligible, $user);
@@ -81,27 +98,51 @@ class PostController extends Controller
             'otherCommunities' => $otherCommunities,
             'isGlobalCreate' => true,
             'communityMetaById' => $communityMetaById,
+            'remixSeed' => $remixSeed,
+            'tierColors' => TierListTier::COLORS,
+            'defaultTiers' => TierListTier::DEFAULT_TIERS,
+            'tierlistLimits' => $this->tierlistLimits(),
         ]);
     }
 
-    public function store(Request $request, Community $community, PostImageService $imageService, NotificationService $notifications, ContentModerationService $moderation)
-    {
-        return $this->storeForCommunity($request, $community, $imageService, $notifications, $moderation);
+    public function store(
+        Request $request,
+        Community $community,
+        PostImageService $imageService,
+        NotificationService $notifications,
+        ContentModerationService $moderation,
+        TierListService $tierListService,
+        TierListImageService $tierListImageService,
+    ) {
+        return $this->storeForCommunity($request, $community, $imageService, $notifications, $moderation, $tierListService, $tierListImageService);
     }
 
-    public function storeGlobal(Request $request, PostImageService $imageService, NotificationService $notifications, ContentModerationService $moderation)
-    {
+    public function storeGlobal(
+        Request $request,
+        PostImageService $imageService,
+        NotificationService $notifications,
+        ContentModerationService $moderation,
+        TierListService $tierListService,
+        TierListImageService $tierListImageService,
+    ) {
         $validated = $request->validate([
             'community_id' => ['required', 'integer', 'exists:communities,id'],
         ]);
 
         $community = Community::findOrFail((int) $validated['community_id']);
 
-        return $this->storeForCommunity($request, $community, $imageService, $notifications, $moderation);
+        return $this->storeForCommunity($request, $community, $imageService, $notifications, $moderation, $tierListService, $tierListImageService);
     }
 
-    private function storeForCommunity(Request $request, Community $community, PostImageService $imageService, NotificationService $notifications, ContentModerationService $moderation)
-    {
+    private function storeForCommunity(
+        Request $request,
+        Community $community,
+        PostImageService $imageService,
+        NotificationService $notifications,
+        ContentModerationService $moderation,
+        TierListService $tierListService,
+        TierListImageService $tierListImageService,
+    ) {
         $user = $request->user();
 
         abort_unless($community->canCreatePost($user), 403);
@@ -130,16 +171,46 @@ class PostController extends Controller
             return back()->withErrors(['flair_id' => 'Please select a post flair for this community.'])->withInput();
         }
 
-        $files = $request->file('images', []);
+        $includePoll = $request->boolean('include_poll');
+        $includeTierlist = $request->boolean('include_tierlist');
 
-        if (empty($data['body']) && empty($data['url']) && empty($files)) {
-            return back()->withErrors(['body' => 'Add some text, a link, or at least one image.'])->withInput();
+        if ($includePoll && ! ($community->allow_polls ?? true)) {
+            return back()->withErrors(['poll' => 'Polls are disabled in this community.'])->withInput();
         }
 
+        if ($includeTierlist && ! ($community->allow_tierlists ?? true)) {
+            return back()->withErrors(['tierlist' => 'Tier lists are disabled in this community.'])->withInput();
+        }
+
+        $pollData = $includePoll ? $this->validatePollData($request) : null;
+        $tierlistParsed = $includeTierlist ? $tierListService->validateAndParsePayload($request, $user) : null;
+
+        $files = $request->file('images', []);
+
+        if (empty($data['body']) && empty($data['url']) && empty($files) && ! $includePoll && ! $includeTierlist) {
+            return back()->withErrors(['body' => 'Add some text, a link, images, a poll, or a tier list.'])->withInput();
+        }
+
+        $moderationTexts = [$data['title'], $data['body'] ?? ''];
+        if ($pollData !== null) {
+            if ($pollData['question'] !== null) {
+                $moderationTexts[] = $pollData['question'];
+            }
+            foreach ($pollData['options'] as $optLabel) {
+                $moderationTexts[] = $optLabel;
+            }
+        }
+        if ($tierlistParsed !== null) {
+            $moderationTexts = array_merge($moderationTexts, $tierlistParsed['moderation_texts']);
+        }
+
+        $moderationFiles = array_merge($files, $tierlistParsed['moderation_files'] ?? []);
+        $errorField = $files !== [] ? 'images' : ($includeTierlist ? 'tierlist' : ($includePoll ? 'poll' : 'body'));
+
         $moderation->assertAllowed(
-            [$data['title'], $data['body'] ?? ''],
-            $files,
-            $files !== [] ? 'images' : 'body',
+            $moderationTexts,
+            $moderationFiles,
+            $errorField,
             [
                 'user_id' => $user->id,
                 'community_id' => $community->id,
@@ -151,7 +222,19 @@ class PostController extends Controller
             ? 'approved'
             : 'pending';
 
-        $post = DB::transaction(function () use ($user, $community, $data, $files, $imageService, $status, $flair) {
+        $post = DB::transaction(function () use (
+            $user,
+            $community,
+            $data,
+            $files,
+            $imageService,
+            $status,
+            $flair,
+            $pollData,
+            $tierlistParsed,
+            $tierListService,
+            $tierListImageService,
+        ) {
             $post = $community->posts()->create([
                 'user_id' => $user->id,
                 'flair_id' => $flair?->id,
@@ -163,6 +246,25 @@ class PostController extends Controller
 
             if ($files !== []) {
                 $imageService->storeForPost($post, $files);
+            }
+
+            if ($pollData !== null) {
+                $poll = $post->poll()->create([
+                    'question' => $pollData['question'],
+                    'allow_multiple' => $pollData['allow_multiple'],
+                    'closes_at' => $pollData['closes_at'],
+                ]);
+
+                foreach ($pollData['options'] as $pos => $optLabel) {
+                    $poll->options()->create([
+                        'label' => $optLabel,
+                        'position' => $pos,
+                    ]);
+                }
+            }
+
+            if ($tierlistParsed !== null) {
+                $tierListService->createForPost($post, $tierlistParsed, $tierListImageService);
             }
 
             return $post;
@@ -179,7 +281,7 @@ class PostController extends Controller
         return $redirect;
     }
 
-    public function show(Request $request, Post $post, RecentActivityService $recentActivity, CommunityPresenceService $presence, VoteService $votes)
+    public function show(Request $request, Post $post, RecentActivityService $recentActivity, CommunityPresenceService $presence, VoteService $votes, PollService $polls)
     {
         $user = auth()->user();
         $community = $post->community;
@@ -193,7 +295,16 @@ class PostController extends Controller
             );
         }
 
-        $post->load(['user', 'community', 'images', 'flair']);
+        $post->load([
+            'user',
+            'community',
+            'images',
+            'flair',
+            'poll.options',
+            'tierList.tiers',
+            'tierList.items',
+            'tierList.remixedFromPost.community',
+        ]);
         $community->loadCount(['members', 'posts']);
 
         $recentActivity->recordCommunity($request, $community);
@@ -233,6 +344,14 @@ class PostController extends Controller
             && ! $community->isBanned($user)
             && ($user->id === $post->user_id || $community->hasAnyModPermission($user));
         $editableFlairs = $canEditFlair ? $community->usableFlairsFor($user) : collect();
+        $pollData = $post->poll ? $polls->present($post->poll, $user) : null;
+        $allowCommentImages = (bool) ($community->allow_comment_images ?? true);
+        $remixUrl = null;
+        if ($post->tierList !== null && $post->isApproved() && $user !== null) {
+            $remixUrl = (($community->allow_tierlists ?? true) && $community->canCreatePost($user))
+                ? route('posts.create', ['community' => $community, 'remix' => $post->id])
+                : route('posts.create.global', ['remix' => $post->id]);
+        }
 
         return view('posts.show', compact(
             'post',
@@ -256,6 +375,9 @@ class PostController extends Controller
             'staff',
             'canEditFlair',
             'editableFlairs',
+            'pollData',
+            'allowCommentImages',
+            'remixUrl',
         ));
     }
 
@@ -316,6 +438,8 @@ class PostController extends Controller
                 'description' => $comm->description,
                 'require_post_approval' => (bool) $comm->require_post_approval,
                 'require_post_flair' => (bool) $comm->require_post_flair,
+                'allow_polls' => (bool) ($comm->allow_polls ?? true),
+                'allow_tierlists' => (bool) ($comm->allow_tierlists ?? true),
                 'flairs' => $usableFlairs,
                 'rules' => $comm->rules->map(fn ($r) => [
                     'id' => $r->id,
@@ -454,5 +578,133 @@ class PostController extends Controller
         $post->delete();
 
         return redirect()->route('communities.show', $community);
+    }
+
+    /**
+     * @return array{question: ?string, allow_multiple: bool, closes_at: ?Carbon, options: array<int, string>}
+     */
+    private function validatePollData(Request $request): array
+    {
+        $rawOptions = $request->input('poll_options', []);
+        if (! is_array($rawOptions)) {
+            $rawOptions = [];
+        }
+
+        $trimmedOptions = array_values(array_filter(
+            array_map(fn ($v) => trim((string) $v), $rawOptions),
+            fn (string $v) => $v !== ''
+        ));
+
+        if (count($trimmedOptions) < 2) {
+            throw ValidationException::withMessages([
+                'poll_options' => 'A poll must have at least 2 non-empty options.',
+            ]);
+        }
+
+        if (count($trimmedOptions) > 10) {
+            throw ValidationException::withMessages([
+                'poll_options' => 'A poll may have at most 10 options.',
+            ]);
+        }
+
+        foreach ($trimmedOptions as $opt) {
+            if (mb_strlen($opt) > 120) {
+                throw ValidationException::withMessages([
+                    'poll_options' => 'Each poll option may not exceed 120 characters.',
+                ]);
+            }
+        }
+
+        $validated = $request->validate([
+            'poll_question' => ['nullable', 'string', 'max:300'],
+            'poll_allow_multiple' => ['nullable', 'boolean'],
+            'poll_duration' => ['nullable', 'in:none,1d,3d,7d,custom'],
+            'poll_closes_at' => ['nullable', 'date'],
+        ]);
+
+        $question = isset($validated['poll_question']) ? trim((string) $validated['poll_question']) : '';
+        $duration = (string) ($validated['poll_duration'] ?? 'none');
+        $closesAt = match ($duration) {
+            '1d' => now()->addDay(),
+            '3d' => now()->addDays(3),
+            '7d' => now()->addDays(7),
+            'custom' => null,
+            default => null,
+        };
+
+        if ($duration === 'custom') {
+            $rawCustom = $validated['poll_closes_at'] ?? null;
+            if (empty($rawCustom)) {
+                throw ValidationException::withMessages([
+                    'poll_closes_at' => 'Please choose a custom closing date and time.',
+                ]);
+            }
+
+            $parsed = Carbon::parse((string) $rawCustom);
+            if ($parsed->lessThanOrEqualTo(now())) {
+                throw ValidationException::withMessages([
+                    'poll_closes_at' => 'Custom closing date must be in the future.',
+                ]);
+            }
+
+            if ($parsed->greaterThan(now()->addYear())) {
+                throw ValidationException::withMessages([
+                    'poll_closes_at' => 'Custom closing date cannot be more than 1 year from now.',
+                ]);
+            }
+
+            $closesAt = $parsed;
+        }
+
+        return [
+            'question' => $question !== '' ? $question : null,
+            'allow_multiple' => $request->boolean('poll_allow_multiple'),
+            'closes_at' => $closesAt,
+            'options' => $trimmedOptions,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function resolveRemixSeed(Request $request, TierListService $tierLists): ?array
+    {
+        $remixId = $request->query('remix');
+        if ($remixId === null || $remixId === '') {
+            return null;
+        }
+
+        $sourcePost = Post::query()
+            ->with(['community', 'tierList.tiers', 'tierList.items'])
+            ->find((int) $remixId);
+
+        if ($sourcePost === null
+            || ! $sourcePost->isApproved()
+            || $sourcePost->tierList === null
+            || $sourcePost->community === null
+            || ! $sourcePost->community->canViewContent($request->user())
+        ) {
+            return null;
+        }
+
+        $seed = $tierLists->buildRemixSeed($sourcePost);
+        $seed['source_community_id'] = $sourcePost->community_id;
+
+        return $seed;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function tierlistLimits(): array
+    {
+        return [
+            'minTiers' => (int) config('images.tierlist_min_tiers', 2),
+            'maxTiers' => (int) config('images.tierlist_max_tiers', 10),
+            'maxItems' => (int) config('images.tierlist_max_items', 30),
+            'maxImages' => (int) config('images.tierlist_max_images', 20),
+            'maxUploadKb' => (int) config('images.tierlist_max_upload_kb', 3072),
+            'tileEdge' => (int) config('images.tierlist_tile_edge', 240),
+        ];
     }
 }

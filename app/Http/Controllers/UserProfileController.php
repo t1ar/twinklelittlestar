@@ -6,6 +6,7 @@ use App\Models\Community;
 use App\Models\Post;
 use App\Models\User;
 use App\Models\UserBlock;
+use App\Services\PollService;
 use App\Services\VoteService;
 use App\Support\FeedViewPreference;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class UserProfileController extends Controller
 {
-    public function show(Request $request, User $user, VoteService $votes): View
+    public function show(Request $request, User $user, VoteService $votes, PollService $polls): View
     {
         $viewer = auth()->user();
         $viewMode = FeedViewPreference::resolve($request);
@@ -23,7 +24,16 @@ class UserProfileController extends Controller
         $postsQuery = Post::query()
             ->where('user_id', $user->id)
             ->approved()
-            ->with(['user', 'community', 'images', 'flair'])
+            ->with([
+                'user',
+                'community',
+                'images',
+                'flair',
+                'poll.options',
+                'tierList.tiers',
+                'tierList.items',
+                'tierList.remixedFromPost:id,title,community_id,status',
+            ])
             ->withCount('comments')
             ->latest();
 
@@ -31,6 +41,7 @@ class UserProfileController extends Controller
 
         $posts = $postsQuery->paginate(15);
         $postVotes = $votes->userVotesFor($viewer, Post::class, $posts->getCollection()->pluck('id')->all());
+        $pollPayloads = $polls->presentForPosts($posts->getCollection(), $viewer);
         $totalKarma = $user->totalKarma();
         $isOwnProfile = $viewer !== null && $viewer->id === $user->id;
         $isBlockedByViewer = $viewer !== null && ! $isOwnProfile && UserBlock::hasBlocked($viewer->id, $user->id);
@@ -47,6 +58,7 @@ class UserProfileController extends Controller
             'posts' => $posts,
             'viewMode' => $viewMode,
             'postVotes' => $postVotes,
+            'pollPayloads' => $pollPayloads,
             'bannedCommunityIds' => $bannedCommunityIds,
             'totalKarma' => $totalKarma,
             'isOwnProfile' => $isOwnProfile,

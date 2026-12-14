@@ -304,7 +304,8 @@
                         :user-vote="$postVotes[$post->id] ?? 0"
                         :can-vote="$canVote"
                         :show-community="false"
-                        :author-badge="$badge" />
+                        :author-badge="$badge"
+                        :poll-data="$pollPayloads[$post->id] ?? null" />
                 @empty
                     <div class="panel-elevated p-10 rounded-xl border border-hairline/20 text-center text-sm text-ink-muted">
                         No posts yet.

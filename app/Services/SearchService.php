@@ -117,7 +117,16 @@ class SearchService
         }
 
         $query = $this->postsBaseQuery($term, $viewer)
-            ->with(['user', 'community', 'images', 'flair'])
+            ->with([
+                'user',
+                'community',
+                'images',
+                'flair',
+                'poll.options',
+                'tierList.tiers',
+                'tierList.items',
+                'tierList.remixedFromPost:id,title,community_id,status',
+            ])
             ->withCount('comments');
 
         $this->applyPostOrdering($query, $term);

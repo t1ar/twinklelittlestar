@@ -5,6 +5,7 @@
     'canVote' => false,
     'showCommunity' => true,
     'authorBadge' => null,
+    'pollData' => null,
 ])
 
 <article class="panel-elevated rounded-xl p-5 border border-hairline/20 hover:border-accent/45 transition-colors">
@@ -63,6 +64,14 @@
 
             @if ($post->images->isNotEmpty())
                 <x-post-media :images="$post->images" :title="$post->title" />
+            @endif
+
+            @if ($post->poll && $pollData)
+                <x-poll-card :poll-data="$pollData" :can-vote="$canVote" :compact="true" />
+            @endif
+
+            @if ($post->tierList)
+                <x-tier-list-board :tier-list="$post->tierList" :post="$post" :preview="true" :show-actions="false" />
             @endif
 
             @if ($post->body)
@@ -135,6 +144,23 @@
                         </p>
                     @endif
                 </a>
+
+                @if ($post->poll || $post->tierList)
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        @if ($post->poll && $pollData)
+                            <a href="{{ route('posts.show', $post) }}"
+                               class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-semibold">
+                                <span>Poll · {{ $pollData['total_voters'] }} {{ $pollData['total_voters'] === 1 ? 'vote' : 'votes' }} · {{ $pollData['is_closed'] ? 'Closed' : 'Open' }}</span>
+                            </a>
+                        @endif
+                        @if ($post->tierList)
+                            <a href="{{ route('posts.show', $post) }}"
+                               class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-alt text-ink-strong border border-hairline/30 font-semibold">
+                                <span>Tier List · {{ $post->tierList->items->count() }} items</span>
+                            </a>
+                        @endif
+                    </div>
+                @endif
             </div>
 
             @if ($post->images->isNotEmpty())

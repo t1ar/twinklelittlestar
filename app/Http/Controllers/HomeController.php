@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Community;
 use App\Models\Post;
+use App\Services\PollService;
 use App\Services\RecentActivityService;
 use App\Services\VoteService;
 use App\Support\FeedViewPreference;
@@ -11,7 +12,7 @@ use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    public function index(Request $request, RecentActivityService $recentActivity, VoteService $votes)
+    public function index(Request $request, RecentActivityService $recentActivity, VoteService $votes, PollService $polls)
     {
         $user = auth()->user();
         $viewMode = FeedViewPreference::resolve($request);
@@ -20,7 +21,16 @@ class HomeController extends Controller
 
         $postsQuery = Post::query()
             ->approved()
-            ->with(['user', 'community', 'images', 'flair'])
+            ->with([
+                'user',
+                'community',
+                'images',
+                'flair',
+                'poll.options',
+                'tierList.tiers',
+                'tierList.items',
+                'tierList.remixedFromPost:id,title,community_id,status',
+            ])
             ->withCount('comments')
             ->latest();
 
@@ -72,11 +82,13 @@ class HomeController extends Controller
 
         $recentPosts = $recentActivity->recentPosts($user, 5);
         $postVotes = $votes->userVotesFor($user, Post::class, $posts->getCollection()->pluck('id')->all());
+        $pollPayloads = $polls->presentForPosts($posts->getCollection(), $user);
 
         return view('home', compact(
             'posts',
             'recentPosts',
             'postVotes',
+            'pollPayloads',
             'bannedCommunityIds',
             'viewMode',
             'activeFeed',

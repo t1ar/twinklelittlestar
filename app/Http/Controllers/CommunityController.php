@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Services\CommunityPresenceService;
 use App\Services\ContentModerationService;
 use App\Services\NotificationService;
+use App\Services\PollService;
 use App\Services\ProfileMediaService;
 use App\Services\RecentActivityService;
 use App\Services\VoteService;
@@ -102,7 +103,7 @@ class CommunityController extends Controller
         return redirect()->route('communities.show', $community);
     }
 
-    public function show(Request $request, Community $community, RecentActivityService $recentActivity, CommunityPresenceService $presence, VoteService $votes)
+    public function show(Request $request, Community $community, RecentActivityService $recentActivity, CommunityPresenceService $presence, VoteService $votes, PollService $polls)
     {
         $user = auth()->user();
         $viewMode = FeedViewPreference::resolve($request);
@@ -123,6 +124,7 @@ class CommunityController extends Controller
         $myUnapprovedPosts = collect();
         $badgesByUser = [];
         $postVotes = [];
+        $pollPayloads = [];
         $rules = collect();
         $links = collect();
         $staff = ['owner' => null, 'admins' => collect(), 'moderators' => collect()];
@@ -149,7 +151,15 @@ class CommunityController extends Controller
 
             $postsQuery = $community->posts()
                 ->approved()
-                ->with(['user', 'images', 'flair'])
+                ->with([
+                    'user',
+                    'images',
+                    'flair',
+                    'poll.options',
+                    'tierList.tiers',
+                    'tierList.items',
+                    'tierList.remixedFromPost:id,title,community_id,status',
+                ])
                 ->withCount('comments')
                 ->latest();
 
@@ -175,6 +185,7 @@ class CommunityController extends Controller
                 Post::class,
                 $posts->getCollection()->pluck('id')->all()
             );
+            $pollPayloads = $polls->presentForPosts($posts->getCollection(), $user);
         }
 
         return view('communities.show', compact(
@@ -194,6 +205,7 @@ class CommunityController extends Controller
             'myUnapprovedPosts',
             'badgesByUser',
             'postVotes',
+            'pollPayloads',
             'onlineCount',
             'viewMode',
             'rules',

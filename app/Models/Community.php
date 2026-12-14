@@ -21,24 +21,42 @@ class Community extends Model
         'require_post_approval',
         'chat_enabled',
         'require_post_flair',
+        'allow_polls',
+        'allow_tierlists',
+        'allow_comment_images',
     ];
 
     protected $casts = [
         'require_post_approval' => 'boolean',
         'chat_enabled' => 'boolean',
         'require_post_flair' => 'boolean',
+        'allow_polls' => 'boolean',
+        'allow_tierlists' => 'boolean',
+        'allow_comment_images' => 'boolean',
     ];
 
     protected static function booted(): void
     {
         static::deleting(function (Community $community): void {
             $communityPaths = array_values(array_filter([$community->avatar, $community->banner]));
-            $postImagePaths = PostImage::whereIn('post_id', $community->posts()->select('id'))
+            $postIdsQuery = $community->posts()->select('id');
+            $postImagePaths = PostImage::whereIn('post_id', $postIdsQuery)
                 ->get(['path', 'thumb_path'])
                 ->flatMap(fn (PostImage $image) => [$image->path, $image->thumb_path])
                 ->all();
 
-            $paths = array_values(array_unique(array_filter(array_merge($communityPaths, $postImagePaths))));
+            $tierListImagePaths = TierListItem::whereHas('tierList', fn ($q) => $q->whereIn('post_id', $postIdsQuery))
+                ->whereNotNull('image_path')
+                ->pluck('image_path')
+                ->all();
+
+            $commentImagePaths = Comment::whereIn('post_id', $postIdsQuery)
+                ->whereNotNull('image_path')
+                ->get(['image_path', 'image_thumb_path'])
+                ->flatMap(fn (Comment $comment) => [$comment->image_path, $comment->image_thumb_path])
+                ->all();
+
+            $paths = array_values(array_unique(array_filter(array_merge($communityPaths, $postImagePaths, $tierListImagePaths, $commentImagePaths))));
             if ($paths !== []) {
                 Storage::disk(config('images.disk', 'public'))->delete($paths);
             }

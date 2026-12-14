@@ -67,7 +67,10 @@ class NotificationService
     public function commentCreated(Comment $comment, Post $post, ?Comment $parentComment, User $actor): void
     {
         $postUrl = route('posts.show', $post, false);
-        $excerpt = Str::limit(trim($comment->body), 100);
+        $trimmed = trim((string) ($comment->body ?? ''));
+        $excerpt = $trimmed !== ''
+            ? Str::limit($trimmed, 100)
+            : ($comment->hasImage() ? '[Image]' : '');
         $notifiedUserIds = [];
 
         if ($parentComment !== null && $parentComment->user_id !== $actor->id) {

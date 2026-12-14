@@ -200,7 +200,8 @@
                         :view-mode="$viewMode"
                         :user-vote="$postVotes[$post->id] ?? 0"
                         :can-vote="auth()->check() && ! isset($bannedCommunityIds[$post->community_id])"
-                        :show-community="true" />
+                        :show-community="true"
+                        :poll-data="$pollPayloads[$post->id] ?? null" />
                 @empty
                     <div class="panel-elevated p-10 rounded-xl border border-hairline/20 text-center space-y-2">
                         <svg class="w-7 h-7 text-accent/75 mx-auto" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true">

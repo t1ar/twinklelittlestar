@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Comment;
 use App\Models\Community;
 use App\Models\PostImage;
+use App\Models\TierListItem;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -18,9 +20,11 @@ class CleanupOrphanImages extends Command
     {
         $diskName = (string) config('images.disk', 'public');
         $postDirectory = trim((string) config('images.directory', 'posts'), '/');
+        $tierlistDirectory = trim((string) config('images.tierlist_directory', 'tierlists'), '/');
+        $commentDirectory = trim((string) config('images.comment_directory', 'comments'), '/');
         $disk = Storage::disk($diskName);
 
-        $allFiles = collect([$postDirectory, 'avatars', 'banners'])
+        $allFiles = collect([$postDirectory, $tierlistDirectory, $commentDirectory, 'avatars', 'banners'])
             ->flatMap(fn (string $dir) => $disk->allFiles($dir))
             ->unique()
             ->values()
@@ -46,7 +50,18 @@ class CleanupOrphanImages extends Command
             ->pluck('banner')
             ->merge(Community::query()->whereNotNull('banner')->pluck('banner'));
 
+        $knownTierListPaths = TierListItem::query()
+            ->whereNotNull('image_path')
+            ->pluck('image_path');
+
+        $knownCommentPaths = Comment::query()
+            ->whereNotNull('image_path')
+            ->get(['image_path', 'image_thumb_path'])
+            ->flatMap(fn (Comment $comment) => [$comment->image_path, $comment->image_thumb_path]);
+
         $knownPaths = $knownPostPaths
+            ->merge($knownTierListPaths)
+            ->merge($knownCommentPaths)
             ->merge($knownAvatarPaths)
             ->merge($knownBannerPaths)
             ->filter()

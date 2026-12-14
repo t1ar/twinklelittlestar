@@ -153,6 +153,18 @@
                     </div>
                 @endif
 
+                @if ($pollData)
+                    <div class="mt-4">
+                        <x-poll-card :poll-data="$pollData" :can-vote="$canVote" :show-close-button="true" />
+                    </div>
+                @endif
+
+                @if ($post->tierList)
+                    <div class="mt-4">
+                        <x-tier-list-board :tier-list="$post->tierList" :post="$post" :preview="false" :show-actions="true" :remix-url="$remixUrl" />
+                    </div>
+                @endif
+
                 <div class="mt-5 pt-3 border-t border-hairline/15 flex items-center gap-3 text-xs text-ink-muted">
                     <x-vote-control
                         :action="route('posts.vote', $post)"
@@ -169,12 +181,61 @@
                 </h2>
 
                 @if ($canComment)
-                    <form method="POST" action="{{ route('comments.store', $post) }}" class="space-y-2.5">
+                    <form method="POST"
+                          action="{{ route('comments.store', $post) }}"
+                          enctype="multipart/form-data"
+                          x-data="commentImageComposer({
+                              maxBytes: {{ (int) config('images.comment_max_upload_kb', 5120) * 1024 }},
+                              initialBody: @js((string) old('body', '')),
+                          })"
+                          class="space-y-2.5">
                         @csrf
-                        <textarea name="body" rows="3" required placeholder="Add a comment to the discussion..."
-                                  class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted rounded-lg shadow-sm text-sm">{{ old('body') }}</textarea>
+                        <textarea name="body"
+                                  rows="3"
+                                  x-model="bodyText"
+                                  :required="!hasImage"
+                                  @if ($allowCommentImages)
+                                      x-on:paste="handlePaste($event)"
+                                  @endif
+                                  placeholder="{{ $allowCommentImages ? 'Add a comment to the discussion... (paste an image with Ctrl+V)' : 'Add a comment to the discussion...' }}"
+                                  class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted rounded-lg shadow-sm text-sm"></textarea>
+
+                        @if ($allowCommentImages)
+                            <div x-show="previewUrl" style="display: none;" class="relative inline-block">
+                                <img :src="previewUrl"
+                                     :alt="fileName || 'Comment image preview'"
+                                     class="max-h-48 max-w-full sm:max-w-xs rounded-lg border border-hairline/25 bg-surface-alt object-contain" />
+                                <button type="button"
+                                        @click="clearImage()"
+                                        aria-label="Remove attached image"
+                                        class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-canvas/90 hover:bg-danger text-ink-strong hover:text-white border border-hairline/30 text-xs font-bold flex items-center justify-center cursor-pointer">
+                                    ✕
+                                </button>
+                            </div>
+                            <p x-show="error" x-text="error" class="text-xs text-danger"></p>
+                        @endif
+
                         <x-input-error :messages="$errors->get('body')" />
-                        <div class="flex justify-end">
+                        <x-input-error :messages="$errors->get('image')" />
+
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            @if ($allowCommentImages)
+                                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-alt border border-hairline/25 hover:border-accent/50 text-xs font-semibold text-ink-strong cursor-pointer transition-colors">
+                                    <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                    </svg>
+                                    <span x-text="hasImage ? 'Change image' : 'Attach image'"></span>
+                                    <input type="file"
+                                           name="image"
+                                           x-ref="fileInput"
+                                           accept="image/jpeg,image/png,image/webp"
+                                           @change="pickFile($event)"
+                                           class="hidden" />
+                                </label>
+                            @else
+                                <span></span>
+                            @endif
+
                             <button type="submit"
                                     class="px-4 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-sm font-bold rounded-lg btn-glow cursor-pointer">
                                 Comment
@@ -199,6 +260,7 @@
                         'canComment' => $canComment,
                         'canVote' => $canVote,
                         'commentVotes' => $commentVotes,
+                        'allowCommentImages' => $allowCommentImages,
                     ])
                 @endforeach
             </section>

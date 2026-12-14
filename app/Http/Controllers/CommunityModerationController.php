@@ -111,6 +111,9 @@ class CommunityModerationController extends Controller
             'require_post_approval' => ['nullable', 'boolean'],
             'chat_enabled' => ['nullable', 'boolean'],
             'require_post_flair' => ['nullable', 'boolean'],
+            'allow_polls' => ['nullable', 'boolean'],
+            'allow_tierlists' => ['nullable', 'boolean'],
+            'allow_comment_images' => ['nullable', 'boolean'],
             'avatar' => ProfileMediaService::imageRules(),
             'banner' => ProfileMediaService::imageRules(),
             'remove_avatar' => ['nullable', 'boolean'],
@@ -163,16 +166,28 @@ class CommunityModerationController extends Controller
         $newRequireFlair = $request->has('require_post_flair')
             ? $request->boolean('require_post_flair')
             : (bool) $community->require_post_flair;
+        $newAllowPolls = $request->has('allow_polls')
+            ? $request->boolean('allow_polls')
+            : (bool) $community->allow_polls;
+        $newAllowTierlists = $request->has('allow_tierlists')
+            ? $request->boolean('allow_tierlists')
+            : (bool) $community->allow_tierlists;
+        $newAllowCommentImages = $request->has('allow_comment_images')
+            ? $request->boolean('allow_comment_images')
+            : (bool) ($community->allow_comment_images ?? true);
 
         $autoApprovedPosts = collect();
 
-        DB::transaction(function () use ($community, $data, $avatarPath, $bannerPath, $wasApprovalEnabled, $newApprovalEnabled, $newChatEnabled, $newRequireFlair, $user, &$autoApprovedPosts) {
+        DB::transaction(function () use ($community, $data, $avatarPath, $bannerPath, $wasApprovalEnabled, $newApprovalEnabled, $newChatEnabled, $newRequireFlair, $newAllowPolls, $newAllowTierlists, $newAllowCommentImages, $user, &$autoApprovedPosts) {
             $community->update([
                 'description' => $data['description'] ?? null,
                 'visibility' => $data['visibility'],
                 'require_post_approval' => $newApprovalEnabled,
                 'chat_enabled' => $newChatEnabled,
                 'require_post_flair' => $newRequireFlair,
+                'allow_polls' => $newAllowPolls,
+                'allow_tierlists' => $newAllowTierlists,
+                'allow_comment_images' => $newAllowCommentImages,
                 'avatar' => $avatarPath,
                 'banner' => $bannerPath,
             ]);

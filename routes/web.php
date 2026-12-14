@@ -9,6 +9,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\HoverCardController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PollController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RecentActivityController;
@@ -125,6 +126,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/comments/{comment}/vote', [VoteController::class, 'voteComment'])
         ->middleware('throttle:60,1')
         ->name('comments.vote');
+
+    // Polls
+    Route::post('/polls/{poll}/vote', [PollController::class, 'vote'])
+        ->middleware('throttle:60,1')
+        ->name('polls.vote');
+    Route::post('/polls/{poll}/close', [PollController::class, 'close'])
+        ->middleware('throttle:30,1')
+        ->name('polls.close');
 
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
