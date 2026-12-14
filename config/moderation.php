@@ -38,20 +38,40 @@ return [
 
     'default_blocked_keywords' => [
         // English harsh profanity, slurs, and explicit terms
-        'fuck', 'fucking', 'fucked', 'fucker', 'motherfucker',
-        'shit', 'bullshit', 'bitch', 'bitches', 'bastard',
-        'asshole', 'dumbass', 'dipshit', 'cunt', 'whore', 'slut',
-        'retard', 'retarded', 'faggot', 'fag', 'nigger', 'nigga',
-        'chink', 'kike', 'spic', 'tranny', 'kys',
-        'rape', 'rapist', 'pedo', 'pedophile',
-        'porn', 'pornhub', 'hentai', 'blowjob', 'handjob', 'dildo', 'cumshot', 'jizz',
+        'fuck', 'fucking', 'fucked', 'fucker', 'fuckhead', 'fuckface', 'fuckwit', 'fucktard',
+        'motherfucker', 'motherfucking',
+        'shit', 'bullshit', 'shithead', 'shithole', 'horseshit',
+        'bitch', 'bitches', 'bastard',
+        'asshole', 'dumbass', 'dipshit', 'jackass', 'smartass', 'fatass',
+        'cunt', 'twat', 'wanker', 'bellend', 'douchebag', 'scumbag', 'skank', 'thot',
+        'whore', 'slut', 'cocksucker', 'dickhead', 'dickwad', 'pussy', 'titties',
+        'retard', 'retarded', 'faggot', 'fag', 'dyke', 'shemale', 'tranny',
+        'nigger', 'nigga', 'chink', 'kike', 'spic', 'wetback', 'beaner', 'gook', 'raghead', 'towelhead',
+        'kys', 'rape', 'rapist', 'pedo', 'pedophile', 'incest', 'bestiality', 'zoophilia', 'necrophilia',
+        'porn', 'pornhub', 'hentai', 'milf', 'blowjob', 'handjob', 'dildo', 'cumshot', 'jizz',
+
+        // Shortened / vowel-dropped English variants
+        'fck', 'fuk', 'fuq', 'fking', 'mfkr', 'mofo', 'stfu', 'gtfo',
+        'btch', 'sht', 'ashole', 'dmbass', 'rtrd', 'fggt', 'nggr', 'ngga',
 
         // Indonesian harsh profanity and explicit terms
-        'kontol', 'memek', 'ngentot', 'entot', 'pepek', 'jembut',
-        'perek', 'lonte', 'pelacur', 'bangsat', 'bajingan',
-        'jancok', 'jancuk', 'dancok', 'pantek', 'pukimak', 'kimak',
-        'keparat', 'brengsek', 'goblok', 'tolol', 'bangke',
-        'bencong', 'jablay', 'bokep', 'colmek', 'coli',
+        'kontol', 'memek', 'ngentot', 'entot', 'pepek', 'jembut', 'tempik', 'itil', 'tetek', 'toket',
+        'perek', 'lonte', 'pelacur', 'pecun', 'sundal', 'jalang', 'bispak',
+        'bangsat', 'bajingan', 'berengsek', 'brengsek', 'keparat', 'bangke', 'sialan', 'kampret',
+        'jancok', 'jancuk', 'dancok', 'diancok', 'diamput',
+        'pantek', 'pukimak', 'pukima', 'puki', 'kimak',
+        'cibai', 'chibai', 'lanciau', 'lancau', 'sohai',
+        'goblok', 'tolol', 'dongo', 'dongok', 'bego', 'begok', 'bloon',
+        'anjink', 'anjeng', 'anying', 'njing', 'taek',
+        'bacot', 'bacod', 'nyocot', 'cocot',
+        'bencong', 'jablay', 'sange', 'mesum', 'cabul', 'bokep', 'colmek', 'coli',
+        'ngewe', 'sepong', 'nyepong', 'ngaceng', 'peju', 'openbo',
+
+        // Shortened / vowel-dropped Indonesian variants
+        'kntl', 'kntol', 'mmk', 'mmek', 'bgst', 'bgsd', 'bngst', 'bngsat',
+        'gblk', 'gblok', 'tll', 'tlol', 'jnck', 'jncok', 'jncuk', 'dncok',
+        'ngntt', 'ngntd', 'ngntot', 'pkmk', 'pntk', 'kmk',
+        'anjg', 'bjngn', 'brngsk', 'bkp', 'lnte', 'bct',
     ],
 
     'blocked_keywords' => array_values(array_filter(array_map(

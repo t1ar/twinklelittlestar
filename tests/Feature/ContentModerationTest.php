@@ -322,8 +322,36 @@ class ContentModerationTest extends TestCase
             'status' => 'approved',
         ]);
 
-        // English & Indonesian harsh words + obfuscated forms (stretched letters & leetspeak)
-        foreach (['what the fuck', 'dasar kontol', 'fuuuuck this', 'k0nt0l lu', 'b4ngs4t!'] as $badText) {
+        // English & Indonesian harsh words + obfuscated forms (stretched letters, leetspeak, shortened, separators, asterisks)
+        $badInputs = [
+            'what the fuck',
+            'dasar kontol',
+            'fuuuuck this',
+            'k0nt0l lu',
+            'b4ngs4t!',
+            'fck you',
+            'stfu bro',
+            'dasar kntl',
+            'mmk lu',
+            'bgst banget',
+            'gblk ah',
+            'jnck tenan',
+            'ngntt lu',
+            'anjg ni',
+            'dasar 8angsat',
+            '6oblok banget',
+            'stop being a 8itch',
+            'f.u.c.k this',
+            'k-o-n-t-o-l',
+            'b_a_n_g_s_a_t',
+            'f u c k off',
+            'f*ck this',
+            'bull sh*t',
+            'k*nt*l lu',
+            'b*ngsat!',
+        ];
+
+        foreach ($badInputs as $badText) {
             $this->actingAs($user)
                 ->post(route('comments.store', $post), ['body' => $badText])
                 ->assertSessionHasErrors('body');
@@ -331,13 +359,15 @@ class ContentModerationTest extends TestCase
 
         $this->assertDatabaseCount('comments', 0);
 
-        // Clean text still passes
-        $this->actingAs($user)
-            ->post(route('comments.store', $post), ['body' => 'Everything about Pokemon is awesome!'])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect();
+        // Clean text, math, and markdown formatting still pass
+        foreach (['Everything about Pokemon is awesome!', '2*3 = 6 and ***bold*** text'] as $cleanText) {
+            $this->actingAs($user)
+                ->post(route('comments.store', $post), ['body' => $cleanText])
+                ->assertSessionHasNoErrors()
+                ->assertRedirect();
+        }
 
-        $this->assertDatabaseCount('comments', 1);
+        $this->assertDatabaseCount('comments', 2);
     }
 
     public function test_multi_image_submission_sends_one_image_per_openai_request_and_blocks_if_second_flagged(): void

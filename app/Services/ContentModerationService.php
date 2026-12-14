@@ -97,6 +97,8 @@ class ContentModerationService
         }
 
         $normalizedText = $this->normalizeForKeywordMatch($text);
+        $deobfuscatedText = $this->deobfuscateSeparators($text);
+        $eligibleNormalizedKeywords = [];
 
         foreach ($keywords as $kw) {
             $pattern = '/(?<![\p{L}\p{N}])'.preg_quote($kw, '/').'(?![\p{L}\p{N}])/iu';
@@ -106,16 +108,20 @@ class ContentModerationService
 
             if (mb_strlen($kw) >= 4) {
                 $normalizedKw = $this->normalizeForKeywordMatch($kw);
-                if ($normalizedKw !== '') {
+                if (mb_strlen($normalizedKw) >= 4) {
+                    $eligibleNormalizedKeywords[] = $normalizedKw;
                     $normalizedPattern = '/(?<![\p{L}\p{N}])'.preg_quote($normalizedKw, '/').'(?![\p{L}\p{N}])/iu';
-                    if (preg_match($normalizedPattern, $normalizedText) === 1) {
+                    if (
+                        preg_match($normalizedPattern, $normalizedText) === 1
+                        || preg_match($normalizedPattern, $deobfuscatedText) === 1
+                    ) {
                         return true;
                     }
                 }
             }
         }
 
-        return false;
+        return $this->matchesAsteriskCensoredKeyword($text, array_values(array_unique($eligibleNormalizedKeywords)));
     }
 
     private function normalizeForKeywordMatch(string $value): string
@@ -130,10 +136,84 @@ class ContentModerationService
             '5' => 's',
             '$' => 's',
             '7' => 't',
+            '6' => 'g',
+            '8' => 'b',
+            '2' => 'z',
         ]);
-        $mapped = (string) preg_replace('/(?<=[\p{L}\p{N}])!(?=[\p{L}\p{N}])/u', 'i', $mapped);
+        $mapped = (string) preg_replace('/(?<=[\p{L}\p{N}])[!|](?=[\p{L}\p{N}])/u', 'i', $mapped);
 
         return (string) preg_replace('/([\p{L}])\1+/u', '$1', $mapped);
+    }
+
+    private function deobfuscateSeparators(string $text): string
+    {
+        $stripped = (string) preg_replace(
+            '/(?<=[\p{L}\p{N}@$!|])[.\-_~\'`]+(?=[\p{L}\p{N}@$!|])/u',
+            '',
+            $text
+        );
+
+        $collapsedSpaces = (string) preg_replace_callback(
+            '/(?<![\p{L}\p{N}])(?:[\p{L}\p{N}@$!|]\s+){2,}[\p{L}\p{N}@$!|](?![\p{L}\p{N}])/u',
+            fn (array $matches) => (string) preg_replace('/\s+/u', '', $matches[0]),
+            $stripped
+        );
+
+        return $this->normalizeForKeywordMatch($collapsedSpaces);
+    }
+
+    /**
+     * @param  array<int, string>  $normalizedKeywords
+     */
+    private function matchesAsteriskCensoredKeyword(string $text, array $normalizedKeywords): bool
+    {
+        if (! str_contains($text, '*') || $normalizedKeywords === []) {
+            return false;
+        }
+
+        $keywordsByLength = [];
+        foreach ($normalizedKeywords as $kw) {
+            $len = mb_strlen($kw);
+            if ($len >= 4) {
+                $keywordsByLength[$len][] = $kw;
+            }
+        }
+
+        if ($keywordsByLength === []) {
+            return false;
+        }
+
+        $tokens = preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($tokens as $rawToken) {
+            $token = trim($rawToken, ".,!?;:()[]{}\"'");
+            if (! str_contains($token, '*') || mb_strlen($token) < 4) {
+                continue;
+            }
+
+            $normalizedToken = $this->normalizeForKeywordMatch($token);
+            $tokenLen = mb_strlen($normalizedToken);
+            if (! isset($keywordsByLength[$tokenLen])) {
+                continue;
+            }
+
+            if (preg_match_all('/\p{L}/u', $normalizedToken) < 2) {
+                continue;
+            }
+
+            $chars = mb_str_split($normalizedToken);
+            $regex = '/^'.implode('', array_map(
+                fn (string $ch) => $ch === '*' ? '[\p{L}]' : preg_quote($ch, '/'),
+                $chars
+            )).'$/u';
+
+            foreach ($keywordsByLength[$tokenLen] as $kw) {
+                if (preg_match($regex, $kw) === 1) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
