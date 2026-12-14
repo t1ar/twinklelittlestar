@@ -16,17 +16,25 @@ class PasswordController extends Controller
      */
     public function update(Request $request, NotificationService $notifications): RedirectResponse
     {
-        $validated = $request->validateWithBag('updatePassword', [
-            'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
-        ]);
+        $user = $request->user();
+        $hasPassword = $user->hasPassword();
 
-        $request->user()->update([
+        $rules = [
+            'password' => ['required', Password::defaults(), 'confirmed'],
+        ];
+
+        if ($hasPassword) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        $validated = $request->validateWithBag('updatePassword', $rules);
+
+        $user->update([
             'password' => Hash::make($validated['password']),
         ]);
 
-        $notifications->passwordChanged($request->user());
+        $notifications->passwordChanged($user);
 
-        return back()->with('status', 'password-updated');
+        return back()->with('status', $hasPassword ? 'password-updated' : 'password-set');
     }
 }

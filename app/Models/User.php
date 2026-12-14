@@ -86,6 +86,11 @@ class User extends Authenticatable
         return (bool) $this->is_developer;
     }
 
+    public function hasPassword(): bool
+    {
+        return filled($this->password);
+    }
+
     public function isSiteBanned(): bool
     {
         if ($this->site_banned_at === null) {

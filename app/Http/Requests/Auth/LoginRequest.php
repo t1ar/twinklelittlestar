@@ -42,7 +42,7 @@ class LoginRequest extends FormRequest
         $field = filter_var($loginId, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
 
         $existingUser = User::where($field, $loginId)->first();
-        if ($existingUser !== null && $existingUser->password === null) {
+        if ($existingUser !== null && ! $existingUser->hasPassword()) {
             throw ValidationException::withMessages([
                 'login_id' => 'This account uses Google Sign-In. Please continue with Google or use Forgot Password to set a password.',
             ]);

@@ -3,6 +3,7 @@
     $avatarUrl = $user->avatar_url;
     $bannerUrl = $user->banner_url;
     $userPosts = $user->posts()->with('community')->latest()->get();
+    $hasPassword = $user->hasPassword();
 @endphp
 
 <x-app-layout active="profile">
@@ -107,13 +108,23 @@
             <!-- Update Password -->
             <section class="panel-elevated rounded-xl border border-hairline/20 p-5 sm:p-6 space-y-4">
                 <div>
-                    <h2 class="text-base font-semibold text-ink-strong">Update Password</h2>
-                    <p class="text-xs text-ink-muted mt-0.5">Use a strong, unique password to keep your account secure.</p>
+                    <h2 class="text-base font-semibold text-ink-strong">{{ $hasPassword ? 'Update Password' : 'Set Password' }}</h2>
+                    <p class="text-xs text-ink-muted mt-0.5">
+                        @if ($hasPassword)
+                            Use a strong, unique password to keep your account secure.
+                        @else
+                            You signed in with Google and don't have a password yet. Set one below to also sign in with your email or username.
+                        @endif
+                    </p>
                 </div>
 
                 @if (session('status') === 'password-updated')
                     <div class="rounded-lg bg-accent/15 border border-accent/40 px-4 py-2.5 text-xs text-accent">
                         Password updated.
+                    </div>
+                @elseif (session('status') === 'password-set')
+                    <div class="rounded-lg bg-accent/15 border border-accent/40 px-4 py-2.5 text-xs text-accent">
+                        Password set. You can now sign in with your email or username and password as well as Google.
                     </div>
                 @endif
 
@@ -121,12 +132,14 @@
                     @csrf
                     @method('PUT')
 
-                    <div>
-                        <label for="update_password_current_password" class="block text-xs font-medium text-ink-strong mb-1.5">Current Password</label>
-                        <input id="update_password_current_password" name="current_password" type="password" autocomplete="current-password"
-                               class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
-                        <x-input-error :messages="$errors->updatePassword->get('current_password')" class="mt-1.5" />
-                    </div>
+                    @if ($hasPassword)
+                        <div>
+                            <label for="update_password_current_password" class="block text-xs font-medium text-ink-strong mb-1.5">Current Password</label>
+                            <input id="update_password_current_password" name="current_password" type="password" autocomplete="current-password"
+                                   class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
+                            <x-input-error :messages="$errors->updatePassword->get('current_password')" class="mt-1.5" />
+                        </div>
+                    @endif
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -146,7 +159,7 @@
                     <div class="flex justify-end">
                         <button type="submit"
                                 class="px-5 py-2 bg-surface-alt border border-hairline/25 text-accent text-xs font-semibold rounded-lg nav-hover-gold cursor-pointer">
-                            Update Password
+                            {{ $hasPassword ? 'Update Password' : 'Set Password' }}
                         </button>
                     </div>
                 </form>
