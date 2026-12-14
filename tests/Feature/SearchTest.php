@@ -112,7 +112,7 @@ class SearchTest extends TestCase
         // u/ narrows /search to Users tab by default
         $this->get(route('search.index', ['q' => 'u/alice']))
             ->assertOk()
-            ->assertSee('@alice_star');
+            ->assertSee('u/alice_star');
     }
 
     public function test_ranking_prefers_exact_over_prefix_over_fuzzy(): void

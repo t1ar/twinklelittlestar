@@ -374,4 +374,62 @@ class NotificationService
             url: route('settings', [], false),
         );
     }
+
+    public function usernameChanged(User $user, string $oldUsername): void
+    {
+        $this->sendSecurity(
+            recipient: $user,
+            event: 'username_changed',
+            title: 'Your u/tag was changed',
+            body: "Your user tag was changed from u/{$oldUsername} to u/{$user->username}.",
+            url: route('users.show', $user, false),
+        );
+    }
+
+    public function communityScheduledForDeletion(Community $community, User $actor, bool $byStaff = false): void
+    {
+        $graceDays = Community::SOFT_DELETE_GRACE_DAYS;
+        $title = $byStaff
+            ? "t/{$community->name} was removed by site staff"
+            : "t/{$community->name} was scheduled for deletion";
+
+        $body = $byStaff
+            ? "Site staff (u/{$actor->username}) scheduled t/{$community->name} for deletion. It will be permanently removed after {$graceDays} days unless restored by site staff."
+            : "Creator u/{$actor->username} scheduled t/{$community->name} for deletion. They can restore it within {$graceDays} days before permanent removal.";
+
+        foreach ($community->staffNotificationRecipients($actor->id) as $recipient) {
+            $url = ($community->isCreator($recipient) || $recipient->isDeveloper())
+                ? route('communities.show', $community, false)
+                : route('communities.index', [], false);
+
+            $this->send(
+                recipient: $recipient,
+                category: 'community',
+                event: 'community_deleted',
+                title: $title,
+                body: $body,
+                url: $url,
+            );
+        }
+    }
+
+    public function communityRestored(Community $community, User $actor, bool $byStaff = false): void
+    {
+        $title = "t/{$community->name} has been restored";
+        $body = $byStaff
+            ? "Site staff (u/{$actor->username}) restored t/{$community->name}."
+            : "Creator u/{$actor->username} restored t/{$community->name}.";
+        $url = route('communities.show', $community, false);
+
+        foreach ($community->staffNotificationRecipients($actor->id) as $recipient) {
+            $this->send(
+                recipient: $recipient,
+                category: 'community',
+                event: 'community_restored',
+                title: $title,
+                body: $body,
+                url: $url,
+            );
+        }
+    }
 }

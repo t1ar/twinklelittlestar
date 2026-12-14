@@ -249,26 +249,110 @@
                     </form>
                 </section>
 
-                @if ($isDeveloper)
-                    <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-danger/35 space-y-3 mt-4">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <h3 class="text-base font-bold text-danger">Developer Danger Zone</h3>
-                                <p class="text-xs text-ink-muted mt-0.5">
-                                    Permanently delete <span class="font-mono text-ink-strong">t/{{ $community->name }}</span> and all of its posts, comments, roles, and uploaded images.
-                                </p>
-                            </div>
-                            <form method="POST" action="{{ route('dev.communities.destroy', $community) }}"
-                                  onsubmit="return confirm('Permanently delete this community and all its content? This cannot be undone.')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit"
+                @if ($isCreator || $isDeveloper)
+                    @if ($isCreator)
+                        <section x-data="{
+                                     deleteModalOpen: @js($errors->communityDeletion->any()),
+                                     confirmName: @js(old('confirm_name', '')),
+                                     expectedName: @js($community->name),
+                                 }"
+                                 @keydown.escape.window="deleteModalOpen = false"
+                                 class="panel-elevated p-5 sm:p-6 rounded-xl border border-danger/35 space-y-3 mt-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-bold text-danger">Danger Zone</h3>
+                                    <p class="text-xs text-ink-muted mt-0.5">
+                                        Schedule <span class="font-mono text-ink-strong">t/{{ $community->name }}</span> for deletion. It will be hidden immediately and permanently purged after {{ \App\Models\Community::SOFT_DELETE_GRACE_DAYS }} days unless you restore it.
+                                    </p>
+                                </div>
+                                <button type="button"
+                                        @click="deleteModalOpen = true"
                                         class="px-4 py-2 bg-danger/15 hover:bg-danger/25 text-danger border border-danger/40 text-xs font-bold rounded-lg cursor-pointer">
                                     Delete Community
                                 </button>
-                            </form>
-                        </div>
-                    </section>
+                            </div>
+
+                            <!-- Creator Confirmation Modal -->
+                            <div x-show="deleteModalOpen"
+                                 x-transition.opacity.duration.150ms
+                                 style="display: none;"
+                                 role="dialog"
+                                 aria-modal="true"
+                                 aria-label="Confirm community deletion"
+                                 @click.self="deleteModalOpen = false"
+                                 class="fixed inset-0 z-50 bg-canvas/80 backdrop-blur-sm flex items-center justify-center p-4">
+                                <div class="panel-elevated w-full max-w-md rounded-2xl border border-danger/40 p-5 sm:p-6 space-y-4">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <h4 class="text-base font-bold text-danger">Delete t/{{ $community->name }}?</h4>
+                                        <button type="button" @click="deleteModalOpen = false" aria-label="Close modal"
+                                                class="w-8 h-8 rounded-full bg-surface-alt border border-hairline/25 text-ink-muted hover:text-accent flex items-center justify-center text-lg leading-none cursor-pointer">&times;</button>
+                                    </div>
+
+                                    <div class="text-xs text-ink-muted space-y-2 leading-relaxed">
+                                        <p>
+                                            This immediately hides <span class="font-mono text-ink-strong">t/{{ $community->name }}</span> and all of its posts, comments, and chat from everyone.
+                                        </p>
+                                        <p>
+                                            The community name remains reserved during the <span class="font-semibold text-ink-strong">{{ \App\Models\Community::SOFT_DELETE_GRACE_DAYS }}-day grace period</span>. You can restore it from your Communities page or by visiting its URL directly. After {{ \App\Models\Community::SOFT_DELETE_GRACE_DAYS }} days, it will be permanently deleted.
+                                        </p>
+                                    </div>
+
+                                    <form method="POST" action="{{ route('communities.destroy', $community) }}" class="space-y-4">
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <div>
+                                            <label for="confirm_community_name" class="block text-xs font-medium text-ink-strong mb-1.5">
+                                                Type <span class="font-mono text-danger">{{ $community->name }}</span> to confirm
+                                            </label>
+                                            <input id="confirm_community_name"
+                                                   name="confirm_name"
+                                                   type="text"
+                                                   x-model="confirmName"
+                                                   autocomplete="off"
+                                                   placeholder="{{ $community->name }}"
+                                                   class="w-full bg-surface-alt border border-danger/35 focus:border-danger text-ink-strong placeholder-ink-muted text-sm px-3 py-2 rounded-lg focus:outline-none font-mono" />
+                                            <x-input-error :messages="$errors->communityDeletion->get('confirm_name')" class="mt-1.5" />
+                                        </div>
+
+                                        <div class="flex items-center justify-end gap-2">
+                                            <button type="button"
+                                                    @click="deleteModalOpen = false"
+                                                    class="px-4 py-2 rounded-lg text-xs font-medium bg-surface-alt border border-hairline/25 text-ink nav-hover-gold cursor-pointer">
+                                                Cancel
+                                            </button>
+                                            <button type="submit"
+                                                    :disabled="confirmName !== expectedName"
+                                                    :class="confirmName !== expectedName ? 'opacity-50 cursor-not-allowed' : 'hover:bg-danger/25 cursor-pointer'"
+                                                    class="px-4 py-2 bg-danger/15 text-danger border border-danger/40 text-xs font-bold rounded-lg transition-colors">
+                                                Delete Community
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </section>
+                    @else
+                        <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-danger/35 space-y-3 mt-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-bold text-danger">Developer Danger Zone</h3>
+                                    <p class="text-xs text-ink-muted mt-0.5">
+                                        Move <span class="font-mono text-ink-strong">t/{{ $community->name }}</span> to Trash for {{ \App\Models\Community::SOFT_DELETE_GRACE_DAYS }} days. You can restore or permanently force-delete it from the Developer Console.
+                                    </p>
+                                </div>
+                                <form method="POST" action="{{ route('dev.communities.destroy', $community) }}"
+                                      onsubmit="return confirm('Move this community to Trash for {{ \App\Models\Community::SOFT_DELETE_GRACE_DAYS }} days? You can restore or force-delete it from /dev.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="px-4 py-2 bg-danger/15 hover:bg-danger/25 text-danger border border-danger/40 text-xs font-bold rounded-lg cursor-pointer">
+                                        Move to Trash
+                                    </button>
+                                </form>
+                            </div>
+                        </section>
+                    @endif
                 @endif
             @elseif ($activeTab === 'roles' && $isAdmin)
                 <section class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-4">
@@ -701,7 +785,7 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="font-semibold text-ink-strong">{{ $member->name }}</span>
-                                        <span class="font-mono text-xs text-ink-muted">{{ '@' . ($member->username ?? $member->name) }}</span>
+                                        <span class="font-mono text-xs text-ink-muted">{{ 'u/' . ($member->username ?? $member->name) }}</span>
                                         @if ($community->isCreator($member))
                                             <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-accent text-accent-ink">
                                                 Creator

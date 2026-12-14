@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Models\PostImage;
 use GdImage;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +20,7 @@ class PostImageService
      * @param  array<int, UploadedFile>  $files
      * @return array<int, PostImage>
      */
-    public function storeForPost(Post $post, array $files): array
+    public function storeForPost(Post $post, array $files, int $startPosition = 0): array
     {
         if ($files === []) {
             return [];
@@ -104,7 +105,7 @@ class PostImageService
                         'width' => $fullWidth,
                         'height' => $fullHeight,
                         'size_bytes' => $sizeBytes,
-                        'position' => $index,
+                        'position' => $startPosition + $index,
                     ]);
                 } finally {
                     unset($src);
@@ -216,6 +217,30 @@ class PostImageService
                 unset($canvas);
             }
         }
+    }
+
+    /**
+     * Delete PostImage database records and their corresponding stored files.
+     *
+     * @param  Collection<int, PostImage>  $images
+     */
+    public function deleteImages(Collection $images): void
+    {
+        if ($images->isEmpty()) {
+            return;
+        }
+
+        $disk = (string) config('images.disk', 'public');
+        $paths = $images
+            ->flatMap(fn (PostImage $image) => [$image->path, $image->thumb_path])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        PostImage::whereIn('id', $images->pluck('id')->all())->delete();
+
+        $this->cleanupPaths($disk, $paths);
     }
 
     /**

@@ -54,7 +54,8 @@ class HomeController extends Controller
                 if ($followedIds->isEmpty()) {
                     $postsQuery->whereRaw('1 = 0');
                 } else {
-                    $postsQuery->whereIn('community_id', $followedIds);
+                    $postsQuery->whereHas('community')
+                        ->whereIn('community_id', $followedIds);
                     if ($bannedIds->isNotEmpty()) {
                         $postsQuery->whereNotIn('community_id', $bannedIds);
                     }

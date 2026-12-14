@@ -1,9 +1,12 @@
 @php
-    $cleanUsername = ltrim((string) ($user->username ?? $user->name), '@');
+    $cleanUsername = preg_replace('/^(?:u\/|@)+/i', '', (string) ($user->username ?? $user->name)) ?? (string) ($user->username ?? $user->name);
     $avatarUrl = $user->avatar_url;
     $bannerUrl = $user->banner_url;
-    $userPosts = $user->posts()->with('community')->latest()->get();
+    $userPosts = $user->posts()->whereHas('community')->with('community')->latest()->get();
     $hasPassword = $user->hasPassword();
+    $canChangeUsername = $user->canChangeUsername();
+    $nextUsernameChangeAt = $user->nextUsernameChangeAt();
+    $usernameCooldownDays = $user->usernameCooldownDaysRemaining();
 @endphp
 
 <x-app-layout active="profile">
@@ -36,6 +39,32 @@
                         <input id="name" name="name" type="text" value="{{ old('name', $user->name) }}" required autofocus autocomplete="name"
                                class="w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong text-sm px-3 py-2 rounded-lg focus:outline-none" />
                         <x-input-error :messages="$errors->get('name')" class="mt-1.5" />
+                    </div>
+
+                    <div>
+                        <label for="username" class="block text-xs font-medium text-ink-strong mb-1.5">User Tag (u/handle)</label>
+                        <div class="flex items-stretch rounded-lg border border-hairline/25 bg-surface-alt focus-within:border-accent focus-within:ring-1 focus-within:ring-accent overflow-hidden {{ $canChangeUsername ? '' : 'opacity-65' }}">
+                            <span class="px-3 py-2 bg-surface text-accent font-mono text-sm font-semibold border-r border-hairline/20 select-none flex items-center">u/</span>
+                            <input id="username"
+                                   name="username"
+                                   type="text"
+                                   value="{{ old('username', $cleanUsername) }}"
+                                   minlength="3"
+                                   maxlength="30"
+                                   autocomplete="username"
+                                   @if (! $canChangeUsername) disabled @endif
+                                   class="flex-1 min-w-0 bg-transparent border-0 text-ink-strong font-mono text-sm px-3 py-2 focus:ring-0 focus:outline-none disabled:cursor-not-allowed" />
+                        </div>
+                        @if ($canChangeUsername)
+                            <p class="text-[11px] text-ink-muted mt-1">
+                                3–30 characters · letters, numbers, underscores, and hyphens · can be changed once every {{ \App\Models\User::USERNAME_COOLDOWN_DAYS }} days.
+                            </p>
+                        @else
+                            <p class="text-[11px] text-amber-400 mt-1">
+                                You can change your u/tag again on {{ $nextUsernameChangeAt?->format('M j, Y') }} ({{ $usernameCooldownDays }} {{ \Illuminate\Support\Str::plural('day', $usernameCooldownDays) }} left).
+                            </p>
+                        @endif
+                        <x-input-error :messages="$errors->get('username')" class="mt-1.5" />
                     </div>
 
                     <div>
@@ -188,13 +217,20 @@
                             </p>
                         </div>
 
-                        <form method="POST" action="{{ route('posts.destroy', $post) }}" onsubmit="return confirm('Delete this post?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="text-xs font-medium text-danger hover:underline cursor-pointer shrink-0">
-                                Delete
-                            </button>
-                        </form>
+                        <div class="flex items-center gap-3 shrink-0">
+                            @if ($post->community && $post->community->canEditPost($user, $post))
+                                <a href="{{ route('posts.edit', $post) }}" class="text-xs font-medium text-accent hover:underline">
+                                    Edit
+                                </a>
+                            @endif
+                            <form method="POST" action="{{ route('posts.destroy', $post) }}" onsubmit="return confirm('Delete this post?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-xs font-medium text-danger hover:underline cursor-pointer shrink-0">
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 @empty
                     <p class="text-sm text-ink-muted">You haven't created any posts yet.</p>
@@ -245,7 +281,7 @@
                         <x-avatar :src="$avatarUrl" :name="$user->name" size="lg" shape="circle" class="ring-4 ring-surface bg-surface" />
                         <div class="min-w-0 pt-2">
                             <p class="font-semibold text-ink-strong truncate">{{ $user->name }}</p>
-                            <p class="font-mono text-xs text-ink-muted truncate">{{ '@' . $cleanUsername }}</p>
+                            <p class="font-mono text-xs text-ink-muted truncate">{{ 'u/' . $cleanUsername }}</p>
                         </div>
                     </div>
 

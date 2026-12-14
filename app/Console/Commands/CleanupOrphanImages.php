@@ -43,12 +43,12 @@ class CleanupOrphanImages extends Command
         $knownAvatarPaths = User::query()
             ->whereNotNull('avatar')
             ->pluck('avatar')
-            ->merge(Community::query()->whereNotNull('avatar')->pluck('avatar'));
+            ->merge(Community::withTrashed()->whereNotNull('avatar')->pluck('avatar'));
 
         $knownBannerPaths = User::query()
             ->whereNotNull('banner')
             ->pluck('banner')
-            ->merge(Community::query()->whereNotNull('banner')->pluck('banner'));
+            ->merge(Community::withTrashed()->whereNotNull('banner')->pluck('banner'));
 
         $knownTierListPaths = TierListItem::query()
             ->whereNotNull('image_path')

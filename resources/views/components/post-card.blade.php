@@ -37,6 +37,10 @@
                     :roles="$authorBadge['roles'] ?? []" />
                 <span>·</span>
                 <span class="font-mono tabular-nums">{{ $post->created_at->diffForHumans() }}</span>
+                @if ($post->isEdited())
+                    <span>·</span>
+                    <span class="font-mono tabular-nums text-ink-muted" title="Edited {{ $post->edited_at->format('M j, Y H:i') }} UTC">Edited</span>
+                @endif
             </div>
 
             <div>
@@ -127,6 +131,10 @@
                         :roles="$authorBadge['roles'] ?? []" />
                     <span>·</span>
                     <span class="font-mono tabular-nums">{{ $post->created_at->diffForHumans() }}</span>
+                    @if ($post->isEdited())
+                        <span>·</span>
+                        <span class="font-mono tabular-nums text-ink-muted" title="Edited {{ $post->edited_at->format('M j, Y H:i') }} UTC">Edited</span>
+                    @endif
                 </div>
 
                 @if ($post->flair)

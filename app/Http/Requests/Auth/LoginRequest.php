@@ -39,9 +39,18 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         $loginId = trim((string) $this->input('login_id'));
-        $field = filter_var($loginId, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $isEmail = filter_var($loginId, FILTER_VALIDATE_EMAIL) !== false;
+        $field = $isEmail ? 'email' : 'username';
 
-        $existingUser = User::where($field, $loginId)->first();
+        if ($isEmail) {
+            $existingUser = User::where('email', $loginId)->first();
+            $attemptValue = $loginId;
+        } else {
+            $normalized = preg_replace('/^(?:u\/|@)+/i', '', $loginId) ?? $loginId;
+            $existingUser = User::whereRaw('LOWER(username) = LOWER(?)', [$normalized])->first();
+            $attemptValue = $existingUser?->username ?? $normalized;
+        }
+
         if ($existingUser !== null && ! $existingUser->hasPassword()) {
             throw ValidationException::withMessages([
                 'login_id' => 'This account uses Google Sign-In. Please continue with Google or use Forgot Password to set a password.',
@@ -49,7 +58,7 @@ class LoginRequest extends FormRequest
         }
 
         if (! Auth::attempt([
-            $field => $loginId,
+            $field => $attemptValue,
             'password' => $this->input('password'),
         ], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());

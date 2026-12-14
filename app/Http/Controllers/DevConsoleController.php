@@ -8,6 +8,7 @@ use App\Models\ModerationEvent;
 use App\Models\User;
 use App\Services\ContentModerationService;
 use App\Services\DeveloperAuditService;
+use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,7 @@ class DevConsoleController extends Controller
         $stats = [
             'users' => User::count(),
             'communities' => Community::count(),
+            'trashed_communities' => Community::onlyTrashed()->count(),
             'active_bans' => User::whereNotNull('site_banned_at')
                 ->where(function ($q) {
                     $q->whereNull('site_ban_expires_at')
@@ -70,10 +72,10 @@ class DevConsoleController extends Controller
 
             $users = $usersQuery->paginate(20)->withQueryString();
         } elseif ($activeTab === 'communities') {
-            $communitiesQuery = Community::query()
-                ->with('creator')
-                ->withCount(['members', 'posts'])
-                ->latest();
+            $communitiesQuery = ($filter === 'trashed'
+                ? Community::onlyTrashed()->with(['creator', 'deletedBy'])->latest('deleted_at')
+                : Community::query()->with('creator')->latest()
+            )->withCount(['members', 'posts']);
 
             if ($search !== '') {
                 $pattern = '%'.$search.'%';
@@ -168,7 +170,7 @@ class DevConsoleController extends Controller
             'user.site_banned',
             'user',
             $user->id,
-            "{$user->name} (@{$user->username})",
+            "{$user->name} (u/{$user->username})",
             null,
             [
                 'duration' => $data['duration'],
@@ -179,7 +181,7 @@ class DevConsoleController extends Controller
 
         return redirect()
             ->route('dev.index', ['tab' => 'users'])
-            ->with('status', "{$user->name} (@{$user->username}) has been site-banned.");
+            ->with('status', "{$user->name} (u/{$user->username}) has been site-banned.");
     }
 
     public function unbanUser(Request $request, User $user, DeveloperAuditService $audit): RedirectResponse
@@ -198,12 +200,12 @@ class DevConsoleController extends Controller
             'user.site_unbanned',
             'user',
             $user->id,
-            "{$user->name} (@{$user->username})"
+            "{$user->name} (u/{$user->username})"
         );
 
         return redirect()
             ->route('dev.index', ['tab' => 'users'])
-            ->with('status', "{$user->name} (@{$user->username}) has been unbanned.");
+            ->with('status', "{$user->name} (u/{$user->username}) has been unbanned.");
     }
 
     public function destroyUser(Request $request, User $user, DeveloperAuditService $audit): RedirectResponse
@@ -215,7 +217,7 @@ class DevConsoleController extends Controller
         }
 
         $userId = $user->id;
-        $label = "{$user->name} (@{$user->username})";
+        $label = "{$user->name} (u/{$user->username})";
         $email = $user->email;
 
         $user->delete();
@@ -235,7 +237,7 @@ class DevConsoleController extends Controller
             ->with('status', "Deleted user {$label}.");
     }
 
-    public function destroyCommunity(Request $request, Community $community, DeveloperAuditService $audit): RedirectResponse
+    public function destroyCommunity(Request $request, Community $community, DeveloperAuditService $audit, NotificationService $notifications): RedirectResponse
     {
         $actor = $request->user();
 
@@ -247,11 +249,74 @@ class DevConsoleController extends Controller
             'visibility' => $community->visibility,
         ];
 
+        $community->forceFill(['deleted_by_id' => $actor->id])->save();
         $community->delete();
+
+        $notifications->communityScheduledForDeletion($community, $actor, byStaff: true);
 
         $audit->log(
             $actor,
-            'community.deleted',
+            'community.soft_deleted',
+            'community',
+            $communityId,
+            $label,
+            $community,
+            $details
+        );
+
+        return redirect()
+            ->route('dev.index', ['tab' => 'communities', 'filter' => 'trashed'])
+            ->with('status', "Moved community {$label} to Trash (will be permanently purged after ".Community::SOFT_DELETE_GRACE_DAYS.' days).');
+    }
+
+    public function restoreCommunity(Request $request, Community $community, DeveloperAuditService $audit, NotificationService $notifications): RedirectResponse
+    {
+        abort_unless($community->trashed(), 404);
+
+        $actor = $request->user();
+
+        $community->forceFill(['deleted_by_id' => null])->save();
+        $community->restore();
+
+        $notifications->communityRestored($community, $actor, byStaff: true);
+
+        $audit->log(
+            $actor,
+            'community.restored',
+            'community',
+            $community->id,
+            "t/{$community->name}",
+            $community,
+            [
+                'slug' => $community->slug,
+                'creator_id' => $community->creator_id,
+            ]
+        );
+
+        return redirect()
+            ->route('dev.index', ['tab' => 'communities'])
+            ->with('status', "Restored community t/{$community->name}.");
+    }
+
+    public function forceDestroyCommunity(Request $request, Community $community, DeveloperAuditService $audit): RedirectResponse
+    {
+        abort_unless($community->trashed(), 404);
+
+        $actor = $request->user();
+
+        $communityId = $community->id;
+        $label = "t/{$community->name}";
+        $details = [
+            'slug' => $community->slug,
+            'creator_id' => $community->creator_id,
+            'visibility' => $community->visibility,
+        ];
+
+        $community->forceDelete();
+
+        $audit->log(
+            $actor,
+            'community.force_deleted',
             'community',
             $communityId,
             $label,
@@ -260,7 +325,7 @@ class DevConsoleController extends Controller
         );
 
         return redirect()
-            ->route('dev.index', ['tab' => 'communities'])
-            ->with('status', "Deleted community {$label}.");
+            ->route('dev.index', ['tab' => 'communities', 'filter' => 'trashed'])
+            ->with('status', "Permanently deleted community {$label}.");
     }
 }

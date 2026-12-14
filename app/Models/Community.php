@@ -2,13 +2,19 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class Community extends Model
 {
+    use SoftDeletes;
+
     public const NAME_REGEX = '/^[A-Za-z0-9][A-Za-z0-9_]*$/';
+
+    public const SOFT_DELETE_GRACE_DAYS = 30;
 
     protected $fillable = [
         'name',
@@ -24,6 +30,7 @@ class Community extends Model
         'allow_polls',
         'allow_tierlists',
         'allow_comment_images',
+        'deleted_by_id',
     ];
 
     protected $casts = [
@@ -38,6 +45,10 @@ class Community extends Model
     protected static function booted(): void
     {
         static::deleting(function (Community $community): void {
+            if (! $community->isForceDeleting()) {
+                return;
+            }
+
             $communityPaths = array_values(array_filter([$community->avatar, $community->banner]));
             $postIdsQuery = $community->posts()->select('id');
             $postImagePaths = PostImage::whereIn('post_id', $postIdsQuery)
@@ -60,6 +71,10 @@ class Community extends Model
             if ($paths !== []) {
                 Storage::disk(config('images.disk', 'public'))->delete($paths);
             }
+
+            $commentIdsQuery = Comment::whereIn('post_id', $postIdsQuery)->select('id');
+            Vote::where('votable_type', Comment::class)->whereIn('votable_id', $commentIdsQuery)->delete();
+            Vote::where('votable_type', Post::class)->whereIn('votable_id', $postIdsQuery)->delete();
         });
     }
 
@@ -80,6 +95,11 @@ class Community extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'creator_id');
+    }
+
+    public function deletedBy()
+    {
+        return $this->belongsTo(User::class, 'deleted_by_id');
     }
 
     public function members()
@@ -240,6 +260,86 @@ class Community extends Model
         }
 
         return parent::resolveRouteBinding($value, $field);
+    }
+
+    public function resolveSoftDeletableRouteBinding($value, $field = null)
+    {
+        $column = $field ?? $this->getRouteKeyName();
+
+        if ($column === 'slug') {
+            return $this->withTrashed()->whereRaw('LOWER(slug) = LOWER(?)', [(string) $value])->first();
+        }
+
+        return parent::resolveSoftDeletableRouteBinding($value, $field);
+    }
+
+    public function wasDeletedByStaff(): bool
+    {
+        return $this->trashed()
+            && $this->deleted_by_id !== null
+            && $this->deleted_by_id !== $this->creator_id;
+    }
+
+    public function canBeRestoredBy(?User $user): bool
+    {
+        if ($user === null || ! $this->trashed()) {
+            return false;
+        }
+
+        if ($user->isDeveloper()) {
+            return true;
+        }
+
+        return $this->isCreator($user) && ! $this->wasDeletedByStaff();
+    }
+
+    public function scheduledPurgeAt(): ?Carbon
+    {
+        return $this->deleted_at?->copy()->addDays(self::SOFT_DELETE_GRACE_DAYS);
+    }
+
+    public function daysUntilPurge(): int
+    {
+        if (! $this->trashed() || $this->scheduledPurgeAt() === null) {
+            return 0;
+        }
+
+        return max(0, (int) ceil(now()->diffInSeconds($this->scheduledPurgeAt(), false) / 86400));
+    }
+
+    /**
+     * Get creator, non-banned co-Admins, and non-banned custom moderators with >= 1 permission.
+     *
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    public function staffNotificationRecipients(?int $excludeUserId = null): \Illuminate\Support\Collection
+    {
+        $adminIds = $this->members()
+            ->wherePivot('role', 'admin')
+            ->pluck('users.id')
+            ->all();
+
+        $roleUserIds = DB::table('community_role_user')
+            ->join('community_roles', 'community_roles.id', '=', 'community_role_user.community_role_id')
+            ->where('community_roles.community_id', $this->id)
+            ->where(function ($q): void {
+                foreach (CommunityRole::PERMISSIONS as $perm) {
+                    $q->orWhere("community_roles.{$perm}", true);
+                }
+            })
+            ->pluck('community_role_user.user_id')
+            ->all();
+
+        $bannedIds = $this->activeBans()->pluck('user_id')->all();
+
+        $candidateIds = array_unique(array_merge([$this->creator_id], $adminIds, $roleUserIds));
+        $candidateIds = array_values(array_diff($candidateIds, $bannedIds, $excludeUserId !== null ? [$excludeUserId] : []));
+
+        if ($candidateIds === []) {
+            return collect();
+        }
+
+        return User::whereIn('id', $candidateIds)->get();
     }
 
     public function isPrivate(): bool
@@ -415,6 +515,19 @@ class Community extends Model
 
         // Custom moderators cannot kick or ban Admins or other moderators
         return ! $this->isRegularAdmin($target) && ! $this->hasAnyModPermission($target);
+    }
+
+    public function canEditPost(?User $actor, Post $post): bool
+    {
+        if ($actor === null || $actor->id !== $post->user_id) {
+            return false;
+        }
+
+        if ($this->isBanned($actor)) {
+            return false;
+        }
+
+        return true;
     }
 
     public function canDeletePost(?User $actor, Post $post): bool

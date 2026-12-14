@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('notifications:cleanup')->dailyAt('03:00')->withoutOverlapping();
 Schedule::command('images:cleanup')->dailyAt('03:30')->withoutOverlapping();
+Schedule::command('communities:purge-deleted')->dailyAt('03:45')->withoutOverlapping();

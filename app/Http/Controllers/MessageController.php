@@ -26,7 +26,8 @@ class MessageController extends Controller
         $deepLinkError = null;
 
         if ($request->filled('user')) {
-            $target = User::where('username', ltrim((string) $request->query('user'), '@'))->first();
+            $rawUsername = preg_replace('/^(?:u\/|@)+/i', '', trim((string) $request->query('user'))) ?? '';
+            $target = User::whereRaw('LOWER(username) = LOWER(?)', [$rawUsername])->first();
             if ($target === null) {
                 $deepLinkError = 'User not found.';
             } else {

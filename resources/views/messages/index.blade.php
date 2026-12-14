@@ -79,7 +79,7 @@
                                         </template>
                                         <div class="min-w-0">
                                             <p class="text-xs font-semibold text-ink-strong truncate" x-text="u.name"></p>
-                                            <p class="font-mono text-[11px] text-ink-muted truncate" x-text="'@' + u.username"></p>
+                                            <p class="font-mono text-[11px] text-ink-muted truncate" x-text="'u/' + u.username"></p>
                                         </div>
                                     </div>
                                     <span x-show="!u.allow_dms" class="text-[10px] font-mono text-ink-muted shrink-0">DMs off</span>

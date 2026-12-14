@@ -22,6 +22,7 @@ class CommentController extends Controller
         CommentImageService $commentImages,
     ) {
         abort_unless($post->isApproved(), 403);
+        abort_if($post->community === null, 404);
         abort_unless($post->community->canComment($request->user()), 403);
 
         $maxUploadKb = (int) config('images.comment_max_upload_kb', 5120);
@@ -93,6 +94,7 @@ class CommentController extends Controller
     {
         $user = $request->user();
         $community = $comment->post->community;
+        abort_if($community === null, 404);
         $wasRegular = $user->id === $comment->user_id || $community->hasRegularPermission($user, 'delete_comments');
 
         abort_unless($community->canDeleteComment($user, $comment), 403);

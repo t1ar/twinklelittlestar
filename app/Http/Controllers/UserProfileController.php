@@ -74,6 +74,8 @@ class UserProfileController extends Controller
     private function applyVisibilityFilter(Builder $postsQuery, ?User $viewer, array &$bannedCommunityIds): void
     {
         if ($viewer?->isDeveloper()) {
+            $postsQuery->whereHas('community');
+
             return;
         }
 

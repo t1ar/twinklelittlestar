@@ -23,7 +23,7 @@
                         <x-avatar :src="$owner->avatar_url" :name="$owner->name" size="sm" shape="circle" />
                         <div class="min-w-0">
                             <p class="text-xs font-semibold text-ink-strong group-hover:text-accent truncate transition-colors">{{ $owner->name }}</p>
-                            <p class="font-mono text-[10px] text-ink-muted truncate">{{ '@' . ltrim((string) $owner->username, '@') }}</p>
+                            <p class="font-mono text-[10px] text-ink-muted truncate">{{ 'u/' . ltrim((string) $owner->username, '@') }}</p>
                         </div>
                     </div>
                     <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-accent/15 text-accent border border-accent/40 shrink-0">
@@ -45,7 +45,7 @@
                                 <x-avatar :src="$adminUser->avatar_url" :name="$adminUser->name" size="sm" shape="circle" />
                                 <div class="min-w-0">
                                     <p class="text-xs font-semibold text-ink-strong group-hover:text-accent truncate transition-colors">{{ $adminUser->name }}</p>
-                                    <p class="font-mono text-[10px] text-ink-muted truncate">{{ '@' . ltrim((string) $adminUser->username, '@') }}</p>
+                                    <p class="font-mono text-[10px] text-ink-muted truncate">{{ 'u/' . ltrim((string) $adminUser->username, '@') }}</p>
                                 </div>
                             </div>
                             <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-accent/15 text-accent border border-accent/40 shrink-0">
@@ -70,7 +70,7 @@
                                 <x-avatar :src="$modUser->avatar_url" :name="$modUser->name" size="sm" shape="circle" />
                                 <div class="min-w-0">
                                     <p class="text-xs font-semibold text-ink-strong group-hover:text-accent truncate transition-colors">{{ $modUser->name }}</p>
-                                    <p class="font-mono text-[10px] text-ink-muted truncate">{{ '@' . ltrim((string) $modUser->username, '@') }}</p>
+                                    <p class="font-mono text-[10px] text-ink-muted truncate">{{ 'u/' . ltrim((string) $modUser->username, '@') }}</p>
                                 </div>
                             </div>
                             <div class="shrink-0">

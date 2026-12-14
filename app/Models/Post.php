@@ -19,10 +19,12 @@ class Post extends Model
         'reviewed_by',
         'reviewed_at',
         'rejection_reason',
+        'edited_at',
     ];
 
     protected $casts = [
         'reviewed_at' => 'datetime',
+        'edited_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -98,5 +100,10 @@ class Post extends Model
     public function isRejected(): bool
     {
         return $this->status === 'rejected';
+    }
+
+    public function isEdited(): bool
+    {
+        return $this->edited_at !== null;
     }
 }

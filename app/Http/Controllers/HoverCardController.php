@@ -58,7 +58,9 @@ class HoverCardController extends Controller
 
         if ($viewer === null) {
             $postsQuery->whereHas('community', fn (Builder $q) => $q->where('visibility', 'public'));
-        } elseif (! $viewer->isDeveloper()) {
+        } elseif ($viewer->isDeveloper()) {
+            $postsQuery->whereHas('community');
+        } else {
             $joinedIds = $viewer->communities()->pluck('communities.id');
             $createdIds = Community::where('creator_id', $viewer->id)->pluck('id');
             $accessiblePrivateIds = $joinedIds->merge($createdIds)->unique()->values();

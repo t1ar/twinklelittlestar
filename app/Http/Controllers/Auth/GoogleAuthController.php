@@ -173,7 +173,7 @@ class GoogleAuthController extends Controller
 
         $candidate = $base;
         $suffix = 1;
-        while (User::where('username', $candidate)->exists()) {
+        while (User::whereRaw('LOWER(username) = LOWER(?)', [$candidate])->exists()) {
             $candidate = substr($base, 0, 20 - strlen((string) $suffix)).$suffix;
             $suffix++;
         }

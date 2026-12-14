@@ -27,6 +27,6 @@ class DeveloperAuditLog extends Model
 
     public function community()
     {
-        return $this->belongsTo(Community::class);
+        return $this->belongsTo(Community::class)->withTrashed();
     }
 }

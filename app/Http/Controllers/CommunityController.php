@@ -14,14 +14,23 @@ use App\Services\RecentActivityService;
 use App\Services\VoteService;
 use App\Support\FeedViewPreference;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CommunityController extends Controller
 {
     public function index()
     {
         $communities = Community::withCount(['members', 'posts'])->latest()->paginate(12);
+        $trashedCommunities = auth()->check()
+            ? Community::onlyTrashed()
+                ->where('creator_id', auth()->id())
+                ->with('deletedBy:id,name,username')
+                ->withCount(['members', 'posts'])
+                ->latest('deleted_at')
+                ->get()
+            : collect();
 
-        return view('communities.index', compact('communities'));
+        return view('communities.index', compact('communities', 'trashedCommunities'));
     }
 
     public function create()
@@ -44,7 +53,7 @@ class CommunityController extends Controller
 
         $slug = $data['name'];
 
-        $duplicateExists = Community::query()
+        $duplicateExists = Community::withTrashed()
             ->whereRaw('LOWER(slug) = LOWER(?)', [$slug])
             ->orWhereRaw('LOWER(name) = LOWER(?)', [$data['name']])
             ->exists();
@@ -106,6 +115,24 @@ class CommunityController extends Controller
     public function show(Request $request, Community $community, RecentActivityService $recentActivity, CommunityPresenceService $presence, VoteService $votes, PollService $polls)
     {
         $user = auth()->user();
+
+        if ($community->trashed()) {
+            if ($user === null || (! $community->isCreator($user) && ! $user->isDeveloper())) {
+                abort(404);
+            }
+
+            $community->load('deletedBy:id,name,username')->loadCount(['members', 'posts']);
+
+            return view('communities.deleted', [
+                'community' => $community,
+                'canRestore' => $community->canBeRestoredBy($user),
+                'isCreator' => $community->isCreator($user),
+                'isDeveloper' => $user->isDeveloper(),
+                'purgeAt' => $community->scheduledPurgeAt(),
+                'daysRemaining' => $community->daysUntilPurge(),
+            ]);
+        }
+
         $viewMode = FeedViewPreference::resolve($request);
         $community->loadCount(['members', 'posts']);
         $isMember = $community->isMember($user);
@@ -288,5 +315,43 @@ class CommunityController extends Controller
         }
 
         return back();
+    }
+
+    public function destroy(Request $request, Community $community, NotificationService $notifications)
+    {
+        $user = $request->user();
+        abort_unless($community->isCreator($user), 403);
+
+        $request->validateWithBag('communityDeletion', [
+            'confirm_name' => ['required', 'string', Rule::in([$community->name])],
+        ], [
+            'confirm_name.in' => "Please type {$community->name} exactly to confirm deletion.",
+        ]);
+
+        $community->forceFill(['deleted_by_id' => $user->id])->save();
+        $community->delete();
+
+        $notifications->communityScheduledForDeletion($community, $user, byStaff: false);
+
+        return redirect()
+            ->route('communities.index')
+            ->with('status', "t/{$community->name} has been scheduled for deletion. You can restore it within ".Community::SOFT_DELETE_GRACE_DAYS.' days before permanent removal.');
+    }
+
+    public function restore(Request $request, Community $community, NotificationService $notifications)
+    {
+        abort_unless($community->trashed(), 404);
+
+        $user = $request->user();
+        abort_unless($community->canBeRestoredBy($user), 403);
+
+        $community->forceFill(['deleted_by_id' => null])->save();
+        $community->restore();
+
+        $notifications->communityRestored($community, $user, byStaff: false);
+
+        return redirect()
+            ->route('communities.show', $community)
+            ->with('status', "t/{$community->name} has been restored.");
     }
 }

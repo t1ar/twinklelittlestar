@@ -73,6 +73,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/communities', [CommunityController::class, 'store'])->name('communities.store');
     Route::post('/t/{community}/join', [CommunityController::class, 'join'])->name('communities.join');
     Route::delete('/t/{community}/leave', [CommunityController::class, 'leave'])->name('communities.leave');
+    Route::delete('/t/{community}', [CommunityController::class, 'destroy'])->name('communities.destroy');
+    Route::post('/t/{community}/restore', [CommunityController::class, 'restore'])->withTrashed()->name('communities.restore');
 
     // Community Moderation & Roles
     Route::get('/t/{community}/manage', [CommunityModerationController::class, 'index'])->name('communities.manage');
@@ -112,6 +114,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/t/{community}/posts', [PostController::class, 'store'])
         ->middleware('throttle:post-create')
         ->name('posts.store');
+    Route::get('/posts/{post}/edit', [PostController::class, 'edit'])->name('posts.edit');
+    Route::patch('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::patch('/posts/{post}/flair', [PostController::class, 'updateFlair'])->name('posts.flair.update');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
 
@@ -192,6 +196,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/users/{user}/ban', [DevConsoleController::class, 'unbanUser'])->name('users.unban');
         Route::delete('/users/{user}', [DevConsoleController::class, 'destroyUser'])->name('users.destroy');
         Route::delete('/communities/{community}', [DevConsoleController::class, 'destroyCommunity'])->name('communities.destroy');
+        Route::post('/communities/{community}/restore', [DevConsoleController::class, 'restoreCommunity'])->withTrashed()->name('communities.restore');
+        Route::delete('/communities/{community}/force', [DevConsoleController::class, 'forceDestroyCommunity'])->withTrashed()->name('communities.force-destroy');
     });
 });
 
@@ -203,7 +209,7 @@ Route::get('/hover/community/{community}', [HoverCardController::class, 'communi
 Route::get('/hover/user/{user:username}', [HoverCardController::class, 'user'])
     ->middleware('throttle:120,1')
     ->name('hover.user');
-Route::get('/t/{community}', [CommunityController::class, 'show'])->name('communities.show');
+Route::get('/t/{community}', [CommunityController::class, 'show'])->withTrashed()->name('communities.show');
 Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
 Route::get('/posts/{post}/images', [PostController::class, 'images'])->name('posts.images');
 

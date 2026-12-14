@@ -166,7 +166,7 @@ class ProfilesBannersAndHoverCardsTest extends TestCase
         $this->get(route('users.show', $author))
             ->assertOk()
             ->assertSee('Nova Author')
-            ->assertSee('@nova-author')
+            ->assertSee('u/nova-author')
             ->assertSee('Mapping constellations.')
             ->assertSee('Cake Day')
             ->assertSee($author->created_at->format('M j, Y'))

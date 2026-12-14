@@ -15,6 +15,7 @@ class PollController extends Controller
         $poll->loadMissing(['post.community', 'options']);
         $post = $poll->post;
         $community = $post->community;
+        abort_if($community === null, 404);
 
         abort_unless($post->isApproved() && $community->canVote($user), 403);
 
@@ -46,6 +47,7 @@ class PollController extends Controller
         $poll->loadMissing(['post.community', 'options']);
         $post = $poll->post;
         $community = $post->community;
+        abort_if($community === null, 404);
 
         $wasRegular = $user->id === $post->user_id || $community->hasRegularPermission($user, 'delete_posts');
         abort_unless($poll->canClose($user), 403);

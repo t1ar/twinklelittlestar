@@ -418,7 +418,7 @@ class CommunityModerationController extends Controller
                 'sudo.member.roles_synced',
                 'user',
                 $user->id,
-                "{$user->name} (@{$user->username})",
+                "{$user->name} (u/{$user->username})",
                 ['is_admin' => $makeAdmin, 'roles' => $roleNames]
             );
         }
@@ -443,7 +443,7 @@ class CommunityModerationController extends Controller
         });
 
         $notifications->memberKicked($community, $user);
-        $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.member.kicked', 'user', $user->id, "{$user->name} (@{$user->username})");
+        $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.member.kicked', 'user', $user->id, "{$user->name} (u/{$user->username})");
 
         return redirect()
             ->route('communities.manage', [$community, 'tab' => 'members'])
@@ -494,7 +494,7 @@ class CommunityModerationController extends Controller
             'sudo.member.banned',
             'user',
             $user->id,
-            "{$user->name} (@{$user->username})",
+            "{$user->name} (u/{$user->username})",
             ['duration' => $data['duration'], 'reason' => $data['reason'] ?? null]
         );
 
@@ -513,7 +513,7 @@ class CommunityModerationController extends Controller
 
         if ($deleted > 0) {
             $notifications->memberUnbanned($community, $user);
-            $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.member.unbanned', 'user', $user->id, "{$user->name} (@{$user->username})");
+            $audit->logIfSudo($actor, $community, $wasRegular, 'sudo.member.unbanned', 'user', $user->id, "{$user->name} (u/{$user->username})");
         }
 
         return redirect()
@@ -549,7 +549,7 @@ class CommunityModerationController extends Controller
             'sudo.join_request.approved',
             'user',
             $joinRequest->user_id,
-            "{$joinRequest->user->name} (@{$joinRequest->user->username})"
+            "{$joinRequest->user->name} (u/{$joinRequest->user->username})"
         );
 
         return redirect()
@@ -578,7 +578,7 @@ class CommunityModerationController extends Controller
             'sudo.join_request.rejected',
             'user',
             $joinRequest->user_id,
-            "{$joinRequest->user->name} (@{$joinRequest->user->username})"
+            "{$joinRequest->user->name} (u/{$joinRequest->user->username})"
         );
 
         return redirect()

@@ -293,6 +293,7 @@ class MessageService
                 ->whereIn('community_id', function ($q) use ($accessibleCommunityIds): void {
                     $q->select('id')
                         ->from('communities')
+                        ->whereNull('deleted_at')
                         ->whereIn('id', $accessibleCommunityIds)
                         ->where('chat_enabled', true);
                 })
@@ -400,7 +401,7 @@ class MessageService
             'id' => $conversation->id,
             'type' => Conversation::TYPE_DIRECT,
             'title' => $otherName,
-            'subtitle' => $otherUsername ? '@'.ltrim($otherUsername, '@') : 'Direct message',
+            'subtitle' => $otherUsername ? 'u/'.preg_replace('/^(?:u\/|@)+/i', '', $otherUsername) : 'Direct message',
             'avatar_url' => $other?->avatar_url,
             'initials' => $other?->initials ?? 'U',
             'url' => $other ? route('users.show', $other) : null,

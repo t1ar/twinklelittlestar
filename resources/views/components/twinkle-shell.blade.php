@@ -253,7 +253,7 @@
                                         <p class="font-semibold truncate">{{ $displayName }}</p>
                                         <x-role-badge :is-developer="$user->isDeveloper()" />
                                     </div>
-                                    <p class="font-mono text-[11px] text-ink-muted truncate">{{ '@' . $cleanUsername }}</p>
+                                    <p class="font-mono text-[11px] text-ink-muted truncate">{{ 'u/' . $cleanUsername }}</p>
                                 </div>
                             </a>
 

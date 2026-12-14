@@ -37,6 +37,12 @@ class RegisteredUserController extends Controller
             'terms'    => ['accepted'],
         ]);
 
+        if (User::whereRaw('LOWER(username) = LOWER(?)', [$request->username])->exists()) {
+            throw ValidationException::withMessages([
+                'username' => ['That username is already taken (usernames are case-insensitive).'],
+            ]);
+        }
+
         $user = User::create([
             'name'     => $request->username,
             'username' => $request->username,

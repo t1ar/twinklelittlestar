@@ -775,7 +775,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const handle = document.createElement('div');
             handle.className = 'font-mono text-[11px] text-ink-muted truncate';
-            handle.textContent = `@${String(data.username || '').replace(/^@/, '')}`;
+            handle.textContent = `u/${String(data.username || '').replace(/^(?:u\/|@)+/i, '')}`;
             nameWrap.append(nameRow, handle);
             body.appendChild(nameWrap);
 
@@ -1276,7 +1276,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                         const sub = document.createElement('div');
                         sub.className = 'font-mono text-[11px] text-ink-muted truncate';
-                        sub.appendChild(document.createTextNode('@'));
+                        sub.appendChild(document.createTextNode('u/'));
                         appendHighlighted(sub, u.username, term);
 
                         meta.append(top, sub);

@@ -191,7 +191,7 @@
                                                 @endif
                                             </div>
                                             <div class="font-mono text-xs text-ink-muted truncate">
-                                                {{ '@' . $foundUser->username }}
+                                                {{ 'u/' . $foundUser->username }}
                                             </div>
                                             @if ($foundUser->bio)
                                                 <p class="text-xs text-ink line-clamp-2">{{ $foundUser->bio }}</p>

@@ -353,6 +353,8 @@ class SearchService
     private function applyPostVisibilityFilter(Builder $query, ?User $viewer): void
     {
         if ($viewer?->isDeveloper()) {
+            $query->whereHas('community');
+
             return;
         }
 

@@ -15,6 +15,7 @@ class VoteController extends Controller
     {
         $user = $request->user();
         $community = $post->community;
+        abort_if($community === null, 404);
 
         abort_unless($post->isApproved() && $community->canVote($user), 403);
 
@@ -34,6 +35,7 @@ class VoteController extends Controller
         $user = $request->user();
         $post = $comment->post;
         $community = $post->community;
+        abort_if($community === null, 404);
 
         abort_unless($post->isApproved() && $community->canVote($user), 403);
 

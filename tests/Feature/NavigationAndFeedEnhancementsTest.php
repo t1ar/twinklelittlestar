@@ -146,7 +146,7 @@ class NavigationAndFeedEnhancementsTest extends TestCase
             ->withHeader('Referer', 'http://localhost/u/author_one')
             ->get(route('posts.show', $post))
             ->assertOk()
-            ->assertSee('Back to @author_one')
+            ->assertSee('Back to u/author_one')
             ->assertSee('href="/u/author_one"', false);
 
         // From Search

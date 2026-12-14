@@ -80,14 +80,30 @@
                             :roles="$postBadge['roles']" />
                         <span>·</span>
                         <span class="font-mono tabular-nums">{{ $post->created_at->diffForHumans() }}</span>
+                        @if ($post->isEdited())
+                            <span>·</span>
+                            <span class="font-mono tabular-nums text-ink-muted" title="Edited {{ $post->edited_at->format('M j, Y H:i') }} UTC">
+                                Edited {{ $post->edited_at->diffForHumans() }}
+                            </span>
+                        @endif
                     </div>
 
-                    @if ($canDeletePost)
-                        <form method="POST" action="{{ route('posts.destroy', $post) }}"
-                              onsubmit="return confirm('Delete this post?')">
-                            @csrf @method('DELETE')
-                            <button class="text-xs font-medium text-danger hover:underline cursor-pointer px-2 py-1">Delete</button>
-                        </form>
+                    @if ($canEditPost || $canDeletePost)
+                        <div class="flex items-center gap-2">
+                            @if ($canEditPost)
+                                <a href="{{ route('posts.edit', $post) }}"
+                                   class="text-xs font-medium text-accent hover:underline px-2 py-1">
+                                    Edit
+                                </a>
+                            @endif
+                            @if ($canDeletePost)
+                                <form method="POST" action="{{ route('posts.destroy', $post) }}"
+                                      onsubmit="return confirm('Delete this post?')">
+                                    @csrf @method('DELETE')
+                                    <button class="text-xs font-medium text-danger hover:underline cursor-pointer px-2 py-1">Delete</button>
+                                </form>
+                            @endif
+                        </div>
                     @endif
                 </div>
 

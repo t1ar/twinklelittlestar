@@ -289,8 +289,8 @@ class DeveloperRoleTest extends TestCase
         $this->actingAs($dev)
             ->get(route('dev.index', ['tab' => 'users', 'q' => 'TROUBLE']))
             ->assertOk()
-            ->assertSee('@trouble99')
-            ->assertDontSee('@normalguy');
+            ->assertSee('u/trouble99')
+            ->assertDontSee('u/normalguy');
 
         // Site-ban troublemaker
         $this->actingAs($dev)
@@ -345,7 +345,7 @@ class DeveloperRoleTest extends TestCase
         ])->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($troublemaker);
 
-        // Delete community via /dev cleans up storage and writes audit log
+        // Soft-delete community via /dev preserves storage and writes audit log, then force-delete cleans up
         $community = $this->makeCommunity($normal, 'DoomedSpace', 'public', false);
         $post = $community->posts()->create([
             'user_id' => $normal->id,
@@ -367,14 +367,27 @@ class DeveloperRoleTest extends TestCase
 
         $this->actingAs($dev)
             ->delete(route('dev.communities.destroy', $community))
-            ->assertRedirect(route('dev.index', ['tab' => 'communities']));
+            ->assertRedirect(route('dev.index', ['tab' => 'communities', 'filter' => 'trashed']));
+
+        $this->assertSoftDeleted('communities', ['id' => $community->id]);
+        Storage::disk('public')->assertExists('posts/1/test.webp');
+        Storage::disk('public')->assertExists('posts/1/test_thumb.webp');
+        $this->assertDatabaseHas('developer_audit_logs', [
+            'actor_id' => $dev->id,
+            'action' => 'community.soft_deleted',
+            'target_label' => 't/DoomedSpace',
+        ]);
+
+        $this->actingAs($dev)
+            ->delete(route('dev.communities.force-destroy', $community))
+            ->assertRedirect(route('dev.index', ['tab' => 'communities', 'filter' => 'trashed']));
 
         $this->assertDatabaseMissing('communities', ['id' => $community->id]);
         Storage::disk('public')->assertMissing('posts/1/test.webp');
         Storage::disk('public')->assertMissing('posts/1/test_thumb.webp');
         $this->assertDatabaseHas('developer_audit_logs', [
             'actor_id' => $dev->id,
-            'action' => 'community.deleted',
+            'action' => 'community.force_deleted',
             'target_label' => 't/DoomedSpace',
         ]);
     }

@@ -30,7 +30,7 @@ class UserBlockController extends Controller
             return response()->json(['blocked' => true]);
         }
 
-        return back()->with('status', "Blocked @{$user->username}.");
+        return back()->with('status', "Blocked u/{$user->username}.");
     }
 
     public function destroy(Request $request, User $user): JsonResponse|RedirectResponse
@@ -43,6 +43,6 @@ class UserBlockController extends Controller
             return response()->json(['blocked' => false]);
         }
 
-        return back()->with('status', "Unblocked @{$user->username}.");
+        return back()->with('status', "Unblocked u/{$user->username}.");
     }
 }

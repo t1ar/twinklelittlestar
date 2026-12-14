@@ -52,7 +52,7 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <h1 class="font-bold text-xl sm:text-2xl text-ink-strong tracking-tight leading-tight">{{ $profileUser->name }}</h1>
                             <x-role-badge :is-developer="$profileUser->isDeveloper()" />
-                            <span class="font-mono text-xs text-ink-muted">{{ '@' . ltrim((string) $profileUser->username, '@') }}</span>
+                            <span class="font-mono text-xs text-ink-muted">{{ 'u/' . ltrim((string) $profileUser->username, '@') }}</span>
                         </div>
                         @if ($profileUser->bio)
                             <p class="text-sm text-ink mt-1 max-w-[65ch]">{{ $profileUser->bio }}</p>
@@ -222,7 +222,7 @@
                         <x-avatar :src="$profileUser->avatar_url" :name="$profileUser->name" size="md" shape="circle" />
                         <div class="min-w-0">
                             <p class="font-semibold text-ink-strong truncate">{{ $profileUser->name }}</p>
-                            <p class="font-mono text-xs text-ink-muted truncate">{{ '@' . ltrim((string) $profileUser->username, '@') }}</p>
+                            <p class="font-mono text-xs text-ink-muted truncate">{{ 'u/' . ltrim((string) $profileUser->username, '@') }}</p>
                         </div>
                     </div>
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Carbon\Carbon;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -18,6 +19,10 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const USERNAME_REGEX = '/^[A-Za-z0-9][A-Za-z0-9_-]*$/';
+
+    public const USERNAME_COOLDOWN_DAYS = 30;
+
     protected static function booted(): void
     {
         static::deleting(function (User $user): void {
@@ -30,7 +35,7 @@ class User extends Authenticatable
                 ->flatMap(fn (PostImage $image) => [$image->path, $image->thumb_path])
                 ->all();
 
-            $createdCommunities = Community::where('creator_id', $user->id)->get(['id', 'avatar', 'banner']);
+            $createdCommunities = Community::withTrashed()->where('creator_id', $user->id)->get(['id', 'avatar', 'banner']);
             $communityMediaPaths = $createdCommunities
                 ->flatMap(fn (Community $c) => [$c->avatar, $c->banner])
                 ->all();
@@ -134,7 +139,10 @@ class User extends Authenticatable
 
     public function totalKarma(): int
     {
-        return (int) $this->posts()->sum('score') + (int) $this->comments()->sum('score');
+        $postScore = (int) $this->posts()->whereHas('community')->sum('score');
+        $commentScore = (int) $this->comments()->whereHas('post', fn ($q) => $q->whereHas('community'))->sum('score');
+
+        return $postScore + $commentScore;
     }
 
     /**
@@ -154,7 +162,45 @@ class User extends Authenticatable
             'is_developer' => 'boolean',
             'site_banned_at' => 'datetime',
             'site_ban_expires_at' => 'datetime',
+            'username_changed_at' => 'datetime',
         ];
+    }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        if ($field === 'username') {
+            return $this->whereRaw('LOWER(username) = LOWER(?)', [(string) $value])->first();
+        }
+
+        return parent::resolveRouteBinding($value, $field);
+    }
+
+    public function getTagAttribute(): string
+    {
+        $clean = preg_replace('/^(?:u\/|@)+/i', '', (string) $this->username) ?? (string) $this->username;
+
+        return 'u/'.$clean;
+    }
+
+    public function canChangeUsername(): bool
+    {
+        return $this->username_changed_at === null
+            || $this->username_changed_at->copy()->addDays(self::USERNAME_COOLDOWN_DAYS)->isPast();
+    }
+
+    public function nextUsernameChangeAt(): ?Carbon
+    {
+        return $this->username_changed_at?->copy()->addDays(self::USERNAME_COOLDOWN_DAYS);
+    }
+
+    public function usernameCooldownDaysRemaining(): int
+    {
+        $nextAt = $this->nextUsernameChangeAt();
+        if ($this->canChangeUsername() || $nextAt === null) {
+            return 0;
+        }
+
+        return max(1, (int) ceil(now()->diffInSeconds($nextAt, false) / 86400));
     }
 
     public function wantsNotification(string $category, bool $mandatory = false): bool

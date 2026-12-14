@@ -176,7 +176,7 @@ class MessagingTest extends TestCase
         $this->actingAs($alice)
             ->get(route('settings'))
             ->assertOk()
-            ->assertSee('@bob_blk');
+            ->assertSee('u/bob_blk');
 
         // Alice unblocks Bob
         $this->actingAs($alice)

@@ -21,6 +21,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PostController extends Controller
@@ -126,7 +127,7 @@ class PostController extends Controller
         TierListImageService $tierListImageService,
     ) {
         $validated = $request->validate([
-            'community_id' => ['required', 'integer', 'exists:communities,id'],
+            'community_id' => ['required', 'integer', Rule::exists('communities', 'id')->whereNull('deleted_at')],
         ]);
 
         $community = Community::findOrFail((int) $validated['community_id']);
@@ -285,6 +286,7 @@ class PostController extends Controller
     {
         $user = auth()->user();
         $community = $post->community;
+        abort_if($community === null, 404);
 
         abort_unless($community->canViewContent($user), 403);
 
@@ -329,6 +331,7 @@ class PostController extends Controller
         $authorIds = $comments->pluck('user_id')->push($post->user_id)->all();
         $badgesByUser = $community->roleBadgesForUsers($authorIds);
 
+        $canEditPost = $community->canEditPost($user, $post);
         $canDeletePost = $community->canDeletePost($user, $post);
         $canDeleteComments = $user !== null && $community->hasPermission($user, 'delete_comments');
         $canApprovePosts = $user !== null && $community->hasPermission($user, 'approve_posts');
@@ -357,6 +360,7 @@ class PostController extends Controller
             'post',
             'byParent',
             'badgesByUser',
+            'canEditPost',
             'canDeletePost',
             'canDeleteComments',
             'canApprovePosts',
@@ -381,10 +385,186 @@ class PostController extends Controller
         ));
     }
 
+    public function edit(Request $request, Post $post)
+    {
+        $user = $request->user();
+        $community = $post->community;
+        abort_if($community === null, 404);
+        abort_unless($community->canEditPost($user, $post), 403);
+
+        $post->load(['images', 'flair', 'poll', 'tierList', 'community.rules', 'community.flairs']);
+        $usableFlairs = $community->usableFlairsFor($user);
+        $maxImages = (int) config('images.max_per_post', 4);
+        $willRequireReapproval = $community->require_post_approval && ! $community->bypassesPostApproval($user);
+
+        return view('posts.edit', compact(
+            'post',
+            'community',
+            'usableFlairs',
+            'maxImages',
+            'willRequireReapproval',
+        ));
+    }
+
+    public function update(
+        Request $request,
+        Post $post,
+        PostImageService $imageService,
+        NotificationService $notifications,
+        ContentModerationService $moderation,
+    ) {
+        $user = $request->user();
+        $community = $post->community;
+        abort_if($community === null, 404);
+        abort_unless($community->canEditPost($user, $post), 403);
+
+        $maxPerPost = (int) config('images.max_per_post', 4);
+        $maxUploadKb = (int) config('images.max_upload_kb', 5120);
+        $allowedMimes = implode(',', config('images.allowed_mimes', ['jpeg', 'jpg', 'png', 'webp']));
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:300'],
+            'body' => ['nullable', 'string', 'max:10000'],
+            'url' => ['nullable', 'url', 'max:2048'],
+            'flair_id' => ['nullable', 'integer'],
+            'remove_images' => ['nullable', 'array'],
+            'remove_images.*' => ['integer'],
+            'images' => ['nullable', 'array', "max:{$maxPerPost}"],
+            'images.*' => ['file', 'image', "mimes:{$allowedMimes}", "max:{$maxUploadKb}"],
+        ]);
+
+        $isMod = $community->hasAnyModPermission($user);
+        $usableFlairs = $community->usableFlairsFor($user);
+        $flair = null;
+        if (! empty($data['flair_id'])) {
+            $flair = $community->flairs()->find((int) $data['flair_id']);
+            if ($flair === null || ($flair->is_mod_only && ! $isMod)) {
+                return back()->withErrors(['flair_id' => 'Selected flair is not available for this community.'])->withInput();
+            }
+        } elseif ($community->require_post_flair && ! $isMod && $usableFlairs->isNotEmpty()) {
+            return back()->withErrors(['flair_id' => 'Please select a post flair for this community.'])->withInput();
+        }
+
+        $existingImages = $post->images()->get();
+        $removeIds = array_map('intval', (array) $request->input('remove_images', []));
+        $imagesToRemove = $existingImages->whereIn('id', $removeIds)->values();
+        $keptImages = $existingImages->whereNotIn('id', $removeIds)->values();
+        $newFiles = $request->file('images', []);
+
+        if (($keptImages->count() + count($newFiles)) > $maxPerPost) {
+            return back()->withErrors([
+                'images' => "A post can have at most {$maxPerPost} images total.",
+            ])->withInput();
+        }
+
+        $hasPoll = $post->poll()->exists();
+        $hasTierList = $post->tierList()->exists();
+
+        if (empty($data['body']) && empty($data['url']) && ($keptImages->count() + count($newFiles)) === 0 && ! $hasPoll && ! $hasTierList) {
+            return back()->withErrors([
+                'body' => 'Add some text, a link, images, a poll, or a tier list.',
+            ])->withInput();
+        }
+
+        $moderation->assertAllowed(
+            [$data['title'], $data['body'] ?? ''],
+            $newFiles,
+            $newFiles !== [] ? 'images' : 'body',
+            [
+                'user_id' => $user->id,
+                'community_id' => $community->id,
+                'content_type' => 'post',
+            ]
+        );
+
+        $bypassesApproval = $community->bypassesPostApproval($user);
+        $wasRejected = $post->isRejected();
+        $wasPending = $post->isPending();
+
+        if ($bypassesApproval) {
+            $newStatus = 'approved';
+        } elseif ($community->require_post_approval || $wasRejected || $wasPending) {
+            $newStatus = 'pending';
+        } else {
+            $newStatus = 'approved';
+        }
+
+        $enteredPendingQueue = $newStatus === 'pending' && ! $wasPending;
+
+        DB::transaction(function () use (
+            $post,
+            $data,
+            $flair,
+            $newStatus,
+            $wasRejected,
+            $keptImages,
+            $imagesToRemove,
+            $newFiles,
+            $imageService,
+        ): void {
+            $updateAttributes = [
+                'title' => $data['title'],
+                'body' => $data['body'] ?? null,
+                'url' => $data['url'] ?? null,
+                'flair_id' => $flair?->id,
+                'edited_at' => now(),
+            ];
+
+            if ($newStatus === 'pending' || $wasRejected) {
+                $updateAttributes['status'] = $newStatus;
+                $updateAttributes['reviewed_by'] = null;
+                $updateAttributes['reviewed_at'] = null;
+                $updateAttributes['rejection_reason'] = null;
+            }
+
+            $post->forceFill($updateAttributes)->save();
+
+            if ($imagesToRemove->isNotEmpty()) {
+                $post->images()->whereIn('id', $imagesToRemove->pluck('id')->all())->delete();
+            }
+
+            foreach ($keptImages as $pos => $keptImage) {
+                if ((int) $keptImage->position !== $pos) {
+                    $keptImage->forceFill(['position' => $pos])->save();
+                }
+            }
+
+            if ($newFiles !== []) {
+                $imageService->storeForPost($post, $newFiles, $keptImages->count());
+            }
+        });
+
+        if ($imagesToRemove->isNotEmpty()) {
+            $paths = $imagesToRemove
+                ->flatMap(fn ($img) => [$img->path, $img->thumb_path])
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($paths !== []) {
+                \Illuminate\Support\Facades\Storage::disk(config('images.disk', 'public'))->delete($paths);
+            }
+        }
+
+        if ($enteredPendingQueue) {
+            $notifications->pendingPostQueued($community, $post, $user);
+
+            return redirect()
+                ->route('posts.show', $post)
+                ->with('status', 'Your edited post has been submitted for moderator approval.');
+        }
+
+        return redirect()
+            ->route('posts.show', $post)
+            ->with('status', 'Post updated.');
+    }
+
     public function updateFlair(Request $request, Post $post)
     {
         $user = $request->user();
         $community = $post->community;
+        abort_if($community === null, 404);
         $isMod = $community->hasAnyModPermission($user);
 
         abort_unless(
@@ -503,8 +683,8 @@ class PostController extends Controller
                 $resolved = ['url' => $safeTarget, 'label' => 'Back to t/'.$communityName];
             }
         } elseif (preg_match('#^/u/([^/]+)$#', $path, $matches) === 1) {
-            $username = ltrim(urldecode($matches[1]), '@');
-            $resolved = ['url' => $safeTarget, 'label' => 'Back to @'.$username];
+            $username = preg_replace('/^(?:u\/|@)+/i', '', urldecode($matches[1])) ?? urldecode($matches[1]);
+            $resolved = ['url' => $safeTarget, 'label' => 'Back to u/'.$username];
         } elseif ($path === '/search') {
             $resolved = ['url' => $safeTarget, 'label' => 'Back to Search'];
         } elseif ($path === '/notifications') {
@@ -528,6 +708,7 @@ class PostController extends Controller
     {
         $user = $request->user();
         $community = $post->community;
+        abort_if($community === null, 404);
 
         abort_unless($community->canViewContent($user), 403);
 
@@ -556,6 +737,7 @@ class PostController extends Controller
     {
         $user = $request->user();
         $community = $post->community;
+        abort_if($community === null, 404);
         $wasRegular = $user->id === $post->user_id || $community->hasRegularPermission($user, 'delete_posts');
 
         abort_unless($community->canDeletePost($user, $post), 403);

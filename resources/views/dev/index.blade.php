@@ -119,7 +119,7 @@
                                             @endif
                                         </div>
                                         <div class="font-mono text-xs text-ink-muted truncate">
-                                            {{ '@' . $listedUser->username }} · {{ $listedUser->email }}
+                                            {{ 'u/' . $listedUser->username }} · {{ $listedUser->email }}
                                         </div>
                                         <div class="font-mono text-[11px] text-ink-muted tabular-nums mt-0.5">
                                             {{ $listedUser->posts_count }} posts · {{ $listedUser->comments_count }} comments · Joined {{ $listedUser->created_at?->format('M j, Y') }}
@@ -162,7 +162,7 @@
                                     <span class="font-semibold">Banned</span>
                                     {{ $listedUser->site_ban_expires_at ? 'until '.$listedUser->site_ban_expires_at->format('M j, Y H:i').' UTC' : 'permanently' }}
                                     @if ($listedUser->siteBannedBy)
-                                        by {{ '@' . $listedUser->siteBannedBy->username }}
+                                        by {{ 'u/' . $listedUser->siteBannedBy->username }}
                                     @endif
                                     @if ($listedUser->site_ban_reason)
                                         — {{ $listedUser->site_ban_reason }}
@@ -202,7 +202,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-ink-strong">All Communities</h2>
                     <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                        @foreach (['all' => 'All', 'public' => 'Public', 'private' => 'Private'] as $key => $label)
+                        @foreach (['all' => 'All', 'public' => 'Public', 'private' => 'Private', 'trashed' => 'Trashed (' . ($stats['trashed_communities'] ?? 0) . ')'] as $key => $label)
                             <a href="{{ route('dev.index', ['tab' => 'communities', 'filter' => $key, 'q' => $search]) }}"
                                class="px-2.5 py-1 rounded-full border {{ $filter === $key ? 'bg-accent/15 border-accent/45 text-accent font-semibold' : 'bg-surface-alt border-hairline/20 text-ink-muted hover:text-ink-strong' }}">
                                 {{ $label }}
@@ -222,6 +222,11 @@
                                            class="font-semibold text-sm text-ink-strong hover:text-accent transition-colors">
                                             t/{{ $community->name }}
                                         </a>
+                                        @if ($community->trashed())
+                                            <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-danger/15 text-danger border border-danger/40">
+                                                Trashed
+                                            </span>
+                                        @endif
                                         @if ($community->isPrivate())
                                             <span class="badge-role-purple px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/40">
                                                 Private
@@ -233,7 +238,10 @@
                                         @endif
                                     </div>
                                     <div class="font-mono text-xs text-ink-muted tabular-nums">
-                                        Creator: {{ $community->creator ? '@'.$community->creator->username : 'Unknown' }} · {{ $community->members_count }} members · {{ $community->posts_count }} posts
+                                        Creator: {{ $community->creator ? 'u/'.$community->creator->username : 'Unknown' }} · {{ $community->members_count }} members · {{ $community->posts_count }} posts
+                                        @if ($community->trashed())
+                                            · Deleted by {{ $community->deletedBy ? 'u/'.$community->deletedBy->username : 'Unknown' }} · {{ $community->daysUntilPurge() }}d until purge
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -243,19 +251,38 @@
                                    class="px-3 py-1.5 rounded-lg bg-surface border border-hairline/25 text-ink nav-hover-gold font-medium">
                                     Open
                                 </a>
-                                <a href="{{ route('communities.manage', $community) }}"
-                                   class="px-3 py-1.5 rounded-lg bg-surface border border-hairline/25 text-accent nav-hover-gold font-semibold">
-                                    Manage
-                                </a>
-                                <form method="POST" action="{{ route('dev.communities.destroy', $community) }}"
-                                      onsubmit="return confirm('Permanently delete this community and all its posts, comments, roles, and images?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit"
-                                            class="px-3 py-1.5 bg-danger/15 hover:bg-danger/25 text-danger border border-danger/40 font-semibold rounded-lg cursor-pointer">
-                                        Delete
-                                    </button>
-                                </form>
+                                @if ($community->trashed())
+                                    <form method="POST" action="{{ route('dev.communities.restore', $community) }}">
+                                        @csrf
+                                        <button type="submit"
+                                                class="px-3 py-1.5 bg-accent/15 hover:bg-accent/25 text-accent border border-accent/40 font-semibold rounded-lg cursor-pointer">
+                                            Restore
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{{ route('dev.communities.force-destroy', $community) }}"
+                                          onsubmit="return confirm('Permanently delete this community and all its posts, comments, roles, and images? This cannot be undone.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="px-3 py-1.5 bg-danger/15 hover:bg-danger/25 text-danger border border-danger/40 font-semibold rounded-lg cursor-pointer">
+                                            Force Delete
+                                        </button>
+                                    </form>
+                                @else
+                                    <a href="{{ route('communities.manage', $community) }}"
+                                       class="px-3 py-1.5 rounded-lg bg-surface border border-hairline/25 text-accent nav-hover-gold font-semibold">
+                                        Manage
+                                    </a>
+                                    <form method="POST" action="{{ route('dev.communities.destroy', $community) }}"
+                                          onsubmit="return confirm('Move this community to Trash for {{ \App\Models\Community::SOFT_DELETE_GRACE_DAYS }} days? You can restore or force-delete it in the Trashed filter.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="px-3 py-1.5 bg-danger/15 hover:bg-danger/25 text-danger border border-danger/40 font-semibold rounded-lg cursor-pointer">
+                                            Delete
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </div>
                     @empty
@@ -280,7 +307,7 @@
                                         {{ $entry->action }}
                                     </span>
                                     <span class="text-ink-strong font-medium">
-                                        {{ $entry->actor ? '@'.$entry->actor->username : 'CLI' }}
+                                        {{ $entry->actor ? 'u/'.$entry->actor->username : 'CLI' }}
                                     </span>
                                     @if ($entry->target_label)
                                         <span class="text-ink-muted">→</span>
@@ -351,7 +378,7 @@
 
                                     @if ($event->user)
                                         <a href="{{ route('users.show', $event->user) }}" class="font-medium text-ink-strong hover:text-accent">
-                                            {{ '@' . $event->user->username }}
+                                            {{ 'u/' . $event->user->username }}
                                         </a>
                                     @endif
 

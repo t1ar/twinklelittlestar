@@ -189,7 +189,7 @@
                                             <x-avatar :src="$blockedUser->avatar_url" :name="$blockedUser->name" size="sm" shape="circle" />
                                             <div class="min-w-0">
                                                 <p class="text-xs font-semibold text-ink-strong truncate">{{ $blockedUser->name }}</p>
-                                                <p class="font-mono text-[11px] text-ink-muted truncate">{{ '@' . ltrim((string) $blockedUser->username, '@') }}</p>
+                                                <p class="font-mono text-[11px] text-ink-muted truncate">{{ 'u/' . ltrim((string) $blockedUser->username, '@') }}</p>
                                             </div>
                                         </a>
                                         <form method="POST" action="{{ route('users.unblock', $blockedUser) }}">

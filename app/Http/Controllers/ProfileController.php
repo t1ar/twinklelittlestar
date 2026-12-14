@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\User;
 use App\Services\ContentModerationService;
 use App\Services\NotificationService;
 use App\Services\ProfileMediaService;
@@ -31,12 +32,45 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $oldEmail = $user->email;
+        $oldUsername = $user->username;
         $validated = $request->validated();
 
+        $usernameChanged = false;
+        $newUsername = null;
+        if (array_key_exists('username', $validated) && $validated['username'] !== $user->username) {
+            $newUsername = $validated['username'];
+            $usernameChanged = true;
+
+            if (! $user->canChangeUsername()) {
+                $nextDate = $user->nextUsernameChangeAt()?->format('M j, Y');
+                $daysLeft = $user->usernameCooldownDaysRemaining();
+
+                return back()
+                    ->withErrors(['username' => "You can change your u/tag again on {$nextDate} ({$daysLeft} ".($daysLeft === 1 ? 'day' : 'days').' remaining).'])
+                    ->withInput();
+            }
+
+            $duplicateUsername = User::query()
+                ->whereRaw('LOWER(username) = LOWER(?)', [$newUsername])
+                ->where('id', '!=', $user->id)
+                ->exists();
+
+            if ($duplicateUsername) {
+                return back()
+                    ->withErrors(['username' => 'That u/tag is already taken (tags are case-insensitive).'])
+                    ->withInput();
+            }
+        }
+
+        $moderationTexts = [$validated['name'], $validated['bio'] ?? ''];
+        if ($usernameChanged && $newUsername !== null) {
+            $moderationTexts[] = $newUsername;
+        }
+
         $moderation->assertAllowed(
-            [$validated['name'], $validated['bio'] ?? ''],
+            $moderationTexts,
             array_values(array_filter([$request->file('avatar'), $request->file('banner')])),
-            'bio',
+            $usernameChanged ? 'username' : 'bio',
             [
                 'user_id' => $user->id,
                 'content_type' => 'profile',
@@ -48,6 +82,11 @@ class ProfileController extends Controller
             'email' => $validated['email'],
             'bio' => $validated['bio'] ?? null,
         ]);
+
+        if ($usernameChanged && $newUsername !== null) {
+            $user->username = $newUsername;
+            $user->username_changed_at = now();
+        }
 
         $emailChanged = $user->isDirty('email');
         if ($emailChanged) {
@@ -82,6 +121,10 @@ class ProfileController extends Controller
 
         if ($emailChanged) {
             $notifications->emailChanged($user, $oldEmail);
+        }
+
+        if ($usernameChanged) {
+            $notifications->usernameChanged($user, $oldUsername);
         }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
