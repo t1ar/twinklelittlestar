@@ -15,23 +15,43 @@ return [
     'openai' => [
         'model' => (string) env('OPENAI_MODERATION_MODEL', 'omni-moderation-latest'),
         'endpoint' => (string) env('OPENAI_MODERATION_ENDPOINT', 'https://api.openai.com/v1/moderations'),
-        'timeout' => (int) env('OPENAI_MODERATION_TIMEOUT', 6),
+        'timeout' => (int) env('OPENAI_MODERATION_TIMEOUT', 15),
     ],
 
     'thresholds' => [
-        'sexual' => 0.70,
-        'sexual/minors' => 0.25,
-        'hate' => 0.70,
-        'hate/threatening' => 0.50,
-        'harassment' => 0.80,
-        'harassment/threatening' => 0.55,
-        'self-harm' => 0.55,
-        'self-harm/intent' => 0.45,
-        'self-harm/instructions' => 0.40,
-        'violence' => 0.75,
-        'violence/graphic' => 0.60,
-        'illicit' => 0.75,
-        'illicit/violent' => 0.55,
+        'sexual' => 0.60,
+        'sexual/minors' => 0.20,
+        'hate' => 0.50,
+        'hate/threatening' => 0.35,
+        'harassment' => 0.55,
+        'harassment/threatening' => 0.40,
+        'self-harm' => 0.50,
+        'self-harm/intent' => 0.40,
+        'self-harm/instructions' => 0.35,
+        'violence' => 0.65,
+        'violence/graphic' => 0.50,
+        'illicit' => 0.65,
+        'illicit/violent' => 0.45,
+    ],
+
+    'use_default_blocked_keywords' => (bool) env('CONTENT_MODERATION_USE_DEFAULT_KEYWORDS', true),
+
+    'default_blocked_keywords' => [
+        // English harsh profanity, slurs, and explicit terms
+        'fuck', 'fucking', 'fucked', 'fucker', 'motherfucker',
+        'shit', 'bullshit', 'bitch', 'bitches', 'bastard',
+        'asshole', 'dumbass', 'dipshit', 'cunt', 'whore', 'slut',
+        'retard', 'retarded', 'faggot', 'fag', 'nigger', 'nigga',
+        'chink', 'kike', 'spic', 'tranny', 'kys',
+        'rape', 'rapist', 'pedo', 'pedophile',
+        'porn', 'pornhub', 'hentai', 'blowjob', 'handjob', 'dildo', 'cumshot', 'jizz',
+
+        // Indonesian harsh profanity and explicit terms
+        'kontol', 'memek', 'ngentot', 'entot', 'pepek', 'jembut',
+        'perek', 'lonte', 'pelacur', 'bangsat', 'bajingan',
+        'jancok', 'jancuk', 'dancok', 'pantek', 'pukimak', 'kimak',
+        'keparat', 'brengsek', 'goblok', 'tolol', 'bangke',
+        'bencong', 'jablay', 'bokep', 'colmek', 'coli',
     ],
 
     'blocked_keywords' => array_values(array_filter(array_map(

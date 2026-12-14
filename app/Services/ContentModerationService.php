@@ -83,19 +83,57 @@ class ContentModerationService
     {
         $keywords = (array) config('moderation.blocked_keywords', []);
 
-        foreach ($keywords as $keyword) {
-            $kw = trim((string) $keyword);
-            if ($kw === '') {
-                continue;
-            }
+        if (config('moderation.use_default_blocked_keywords', true)) {
+            $keywords = array_merge($keywords, (array) config('moderation.default_blocked_keywords', []));
+        }
 
+        $keywords = array_values(array_unique(array_filter(array_map(
+            fn ($word) => trim((string) $word),
+            $keywords
+        ))));
+
+        if ($keywords === []) {
+            return false;
+        }
+
+        $normalizedText = $this->normalizeForKeywordMatch($text);
+
+        foreach ($keywords as $kw) {
             $pattern = '/(?<![\p{L}\p{N}])'.preg_quote($kw, '/').'(?![\p{L}\p{N}])/iu';
             if (preg_match($pattern, $text) === 1) {
                 return true;
             }
+
+            if (mb_strlen($kw) >= 4) {
+                $normalizedKw = $this->normalizeForKeywordMatch($kw);
+                if ($normalizedKw !== '') {
+                    $normalizedPattern = '/(?<![\p{L}\p{N}])'.preg_quote($normalizedKw, '/').'(?![\p{L}\p{N}])/iu';
+                    if (preg_match($normalizedPattern, $normalizedText) === 1) {
+                        return true;
+                    }
+                }
+            }
         }
 
         return false;
+    }
+
+    private function normalizeForKeywordMatch(string $value): string
+    {
+        $lower = mb_strtolower($value);
+        $mapped = strtr($lower, [
+            '@' => 'a',
+            '4' => 'a',
+            '3' => 'e',
+            '1' => 'i',
+            '0' => 'o',
+            '5' => 's',
+            '$' => 's',
+            '7' => 't',
+        ]);
+        $mapped = (string) preg_replace('/(?<=[\p{L}\p{N}])!(?=[\p{L}\p{N}])/u', 'i', $mapped);
+
+        return (string) preg_replace('/([\p{L}])\1+/u', '$1', $mapped);
     }
 
     /**
@@ -110,101 +148,119 @@ class ContentModerationService
         string $contentType,
         ?string $excerpt,
     ): void {
-        $input = [];
-
-        if ($combinedText !== '') {
-            $input[] = [
+        $textItem = $combinedText !== ''
+            ? [
                 'type' => 'text',
                 'text' => Str::limit($combinedText, 12000, ''),
-            ];
-        }
+            ]
+            : null;
 
+        $encodedImages = [];
         foreach ($files as $file) {
             $dataUri = $this->encodeImageForModeration($file);
             if ($dataUri !== null) {
-                $input[] = [
+                $encodedImages[] = [
                     'type' => 'image_url',
                     'image_url' => ['url' => $dataUri],
                 ];
             }
         }
 
-        if ($input === []) {
+        $payloads = [];
+        if ($encodedImages === []) {
+            if ($textItem !== null) {
+                $payloads[] = [$textItem];
+            }
+        } else {
+            foreach ($encodedImages as $index => $imageItem) {
+                $payload = [];
+                if ($index === 0 && $textItem !== null) {
+                    $payload[] = $textItem;
+                }
+                $payload[] = $imageItem;
+                $payloads[] = $payload;
+            }
+        }
+
+        if ($payloads === []) {
             return;
         }
 
         $apiKey = (string) config('services.openai.api_key', '');
         $endpoint = (string) config('moderation.openai.endpoint', 'https://api.openai.com/v1/moderations');
         $model = (string) config('moderation.openai.model', 'omni-moderation-latest');
-        $timeout = max(1, (int) config('moderation.openai.timeout', 6));
+        $timeout = max(1, (int) config('moderation.openai.timeout', 15));
         $failClosed = (bool) config('moderation.fail_closed', false);
-
-        try {
-            $response = Http::withToken($apiKey)
-                ->timeout($timeout)
-                ->acceptJson()
-                ->post($endpoint, [
-                    'model' => $model,
-                    'input' => $input,
-                ]);
-        } catch (Throwable $e) {
-            Log::warning('OpenAI moderation request exception', [
-                'message' => $e->getMessage(),
-                'content_type' => $contentType,
-                'user_id' => $userId,
-            ]);
-
-            $this->handleApiFailure($errorField, $failClosed, $userId, $communityId, $contentType, $excerpt);
-
-            return;
-        }
-
-        if (! $response->successful()) {
-            Log::warning('OpenAI moderation API returned error status', [
-                'status' => $response->status(),
-                'content_type' => $contentType,
-                'user_id' => $userId,
-            ]);
-
-            $this->handleApiFailure($errorField, $failClosed, $userId, $communityId, $contentType, $excerpt);
-
-            return;
-        }
-
-        $result = (array) $response->json('results.0', []);
-        $flagged = (bool) ($result['flagged'] ?? false);
-        $categoriesMap = (array) ($result['categories'] ?? []);
-        $scoresMap = (array) ($result['category_scores'] ?? []);
         $thresholds = (array) config('moderation.thresholds', []);
 
-        $triggered = [];
-        foreach ($categoriesMap as $category => $isFlagged) {
-            if ($isFlagged === true) {
-                $triggered[] = (string) $category;
+        foreach ($payloads as $input) {
+            try {
+                $response = Http::withToken($apiKey)
+                    ->timeout($timeout)
+                    ->acceptJson()
+                    ->post($endpoint, [
+                        'model' => $model,
+                        'input' => $input,
+                    ]);
+            } catch (Throwable $e) {
+                Log::warning('OpenAI moderation request exception', [
+                    'message' => $e->getMessage(),
+                    'content_type' => $contentType,
+                    'user_id' => $userId,
+                ]);
+
+                $this->handleApiFailure($errorField, $failClosed, $userId, $communityId, $contentType, $excerpt);
+
+                return;
             }
-        }
 
-        foreach ($thresholds as $category => $threshold) {
-            $score = (float) ($scoresMap[$category] ?? 0.0);
-            if ($score >= (float) $threshold) {
-                $triggered[] = (string) $category;
+            if (! $response->successful()) {
+                Log::warning('OpenAI moderation API returned error status', [
+                    'status' => $response->status(),
+                    'body' => Str::limit($response->body(), 500),
+                    'content_type' => $contentType,
+                    'user_id' => $userId,
+                ]);
+
+                $this->handleApiFailure($errorField, $failClosed, $userId, $communityId, $contentType, $excerpt);
+
+                return;
             }
-        }
 
-        $triggered = array_values(array_unique($triggered));
-        $maxScore = $scoresMap !== []
-            ? round((float) max(array_map('floatval', $scoresMap)), 4)
-            : null;
+            $result = (array) $response->json('results.0', []);
+            $flagged = (bool) ($result['flagged'] ?? false);
+            $categoriesMap = (array) ($result['categories'] ?? []);
+            $scoresMap = (array) ($result['category_scores'] ?? []);
 
-        if ($flagged || $triggered !== []) {
-            $loggedCategories = $triggered !== [] ? $triggered : ['flagged'];
-            $this->recordEvent($userId, $communityId, $contentType, 'openai', 'blocked', $loggedCategories, $scoresMap, $maxScore, $excerpt);
+            $triggered = [];
+            foreach ($categoriesMap as $category => $isFlagged) {
+                if ($isFlagged === true) {
+                    $triggered[] = (string) $category;
+                }
+            }
 
-            $readable = $this->formatCategories($loggedCategories);
+            foreach ($thresholds as $category => $threshold) {
+                $score = (float) ($scoresMap[$category] ?? 0.0);
+                if ($score >= (float) $threshold) {
+                    $triggered[] = (string) $category;
+                }
+            }
 
-            throw ValidationException::withMessages([
-                $errorField => "Your submission was blocked by automated safety moderation ({$readable}).",
-            ]);
+            $triggered = array_values(array_unique($triggered));
+            $maxScore = $scoresMap !== []
+                ? round((float) max(array_map('floatval', $scoresMap)), 4)
+                : null;
+
+            if ($flagged || $triggered !== []) {
+                $loggedCategories = $triggered !== [] ? $triggered : ['flagged'];
+                $this->recordEvent($userId, $communityId, $contentType, 'openai', 'blocked', $loggedCategories, $scoresMap, $maxScore, $excerpt);
+
+                $readable = $this->formatCategories($loggedCategories);
+
+                throw ValidationException::withMessages([
+                    $errorField => "Your submission was blocked by automated safety moderation ({$readable}).",
+                ]);
+            }
         }
     }
 

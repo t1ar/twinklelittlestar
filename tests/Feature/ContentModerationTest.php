@@ -305,4 +305,95 @@ class ContentModerationTest extends TestCase
             ->assertSee('Blocked sample text')
             ->assertSee('sexual');
     }
+
+    public function test_default_harsh_keywords_and_obfuscated_variants_are_blocked_locally(): void
+    {
+        config()->set('services.openai.api_key', '');
+        config()->set('moderation.driver', 'auto');
+        config()->set('moderation.blocked_keywords', []);
+        config()->set('moderation.use_default_blocked_keywords', true);
+
+        $user = $this->makeUser('Tester');
+        $community = $this->makeCommunity($user);
+        $post = $community->posts()->create([
+            'user_id' => $user->id,
+            'title' => 'Topic',
+            'body' => 'Body',
+            'status' => 'approved',
+        ]);
+
+        // English & Indonesian harsh words + obfuscated forms (stretched letters & leetspeak)
+        foreach (['what the fuck', 'dasar kontol', 'fuuuuck this', 'k0nt0l lu', 'b4ngs4t!'] as $badText) {
+            $this->actingAs($user)
+                ->post(route('comments.store', $post), ['body' => $badText])
+                ->assertSessionHasErrors('body');
+        }
+
+        $this->assertDatabaseCount('comments', 0);
+
+        // Clean text still passes
+        $this->actingAs($user)
+            ->post(route('comments.store', $post), ['body' => 'Everything about Pokemon is awesome!'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('comments', 1);
+    }
+
+    public function test_multi_image_submission_sends_one_image_per_openai_request_and_blocks_if_second_flagged(): void
+    {
+        Storage::fake('public');
+        config()->set('services.openai.api_key', 'sk-test-key');
+        config()->set('moderation.driver', 'openai');
+
+        Http::fake([
+            'https://api.openai.com/v1/moderations' => Http::sequence()
+                ->push([
+                    'id' => 'modr-1',
+                    'model' => 'omni-moderation-latest',
+                    'results' => [[
+                        'flagged' => false,
+                        'categories' => ['sexual' => false],
+                        'category_scores' => ['sexual' => 0.01],
+                    ]],
+                ], 200)
+                ->push([
+                    'id' => 'modr-2',
+                    'model' => 'omni-moderation-latest',
+                    'results' => [[
+                        'flagged' => true,
+                        'categories' => ['sexual' => true],
+                        'category_scores' => ['sexual' => 0.92],
+                    ]],
+                ], 200),
+        ]);
+
+        $user = $this->makeUser('Uploader');
+        $community = $this->makeCommunity($user);
+
+        $this->actingAs($user)
+            ->post(route('posts.store', $community), [
+                'title' => 'Two Images',
+                'body' => 'Clean text here',
+                'images' => [
+                    UploadedFile::fake()->image('first.png', 200, 200),
+                    UploadedFile::fake()->image('second.png', 200, 200),
+                ],
+            ])
+            ->assertSessionHasErrors('images');
+
+        $this->assertDatabaseCount('posts', 0);
+        $this->assertDatabaseCount('post_images', 0);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        Http::assertSentCount(2);
+
+        $sent = Http::recorded();
+        $this->assertCount(2, $sent[0][0]['input']);
+        $this->assertSame('text', $sent[0][0]['input'][0]['type']);
+        $this->assertSame('image_url', $sent[0][0]['input'][1]['type']);
+
+        $this->assertCount(1, $sent[1][0]['input']);
+        $this->assertSame('image_url', $sent[1][0]['input'][0]['type']);
+    }
 }
