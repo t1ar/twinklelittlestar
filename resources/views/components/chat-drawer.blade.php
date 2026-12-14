@@ -197,7 +197,7 @@
                                 <div class="max-w-[82%] space-y-0.5" :class="msg.is_own ? 'items-end flex flex-col' : ''">
                                     <div class="flex items-center gap-1.5 text-[10px]" :class="msg.is_own ? 'flex-row-reverse' : ''">
                                         <span class="font-semibold text-ink-strong" x-text="msg.sender.name"></span>
-                                        <span class="font-mono text-ink-muted" x-text="msg.created_at_human"></span>
+                                        <span class="font-mono text-ink-muted" :title="$store.messenger.formatMessageFullTime(msg)" x-text="$store.messenger.formatMessageTime(msg)"></span>
                                     </div>
                                     <div class="flex items-center gap-1" :class="msg.is_own ? 'flex-row-reverse' : ''">
                                         <div class="px-2.5 py-1.5 rounded-xl text-xs border"

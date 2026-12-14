@@ -802,6 +802,7 @@ class PostController extends Controller
             'poll_allow_multiple' => ['nullable', 'boolean'],
             'poll_duration' => ['nullable', 'in:none,1d,3d,7d,custom'],
             'poll_closes_at' => ['nullable', 'date'],
+            'poll_timezone' => ['nullable', 'string', 'max:64'],
         ]);
 
         $question = isset($validated['poll_question']) ? trim((string) $validated['poll_question']) : '';
@@ -822,7 +823,12 @@ class PostController extends Controller
                 ]);
             }
 
-            $parsed = Carbon::parse((string) $rawCustom);
+            $tz = $validated['poll_timezone'] ?? null;
+            if (! is_string($tz) || ! in_array($tz, \DateTimeZone::listIdentifiers(), true)) {
+                $tz = config('app.timezone', 'UTC');
+            }
+
+            $parsed = Carbon::parse((string) $rawCustom, $tz)->utc();
             if ($parsed->lessThanOrEqualTo(now())) {
                 throw ValidationException::withMessages([
                     'poll_closes_at' => 'Custom closing date must be in the future.',

@@ -29,7 +29,7 @@
                 </p>
                 @if ($purgeAt)
                     <p class="text-xs text-ink-muted">
-                        Scheduled for permanent deletion on <span class="font-mono text-ink-strong">{{ $purgeAt->format('M j, Y H:i') }} UTC</span>
+                        Scheduled for permanent deletion on <time datetime="{{ $purgeAt->toIso8601String() }}" data-local-time="{{ $purgeAt->toIso8601String() }}" data-local-format="datetime" class="font-mono text-ink-strong">{{ $purgeAt->format('M j, Y H:i') }} UTC</time>
                         ({{ $daysRemaining }} {{ \Illuminate\Support\Str::plural('day', $daysRemaining) }} remaining).
                     </p>
                 @endif

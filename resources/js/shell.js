@@ -1,4 +1,5 @@
 import { initMediaCropper } from './media-cropper';
+import { formatLocalDate } from './local-time';
 
 document.addEventListener('DOMContentLoaded', () => {
     initMediaCropper();
@@ -786,11 +787,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 body.appendChild(bio);
             }
 
-            if (data.joined_date) {
+            if (data.joined_date || data.joined_at_iso) {
                 const cake = document.createElement('div');
                 cake.className = 'text-[11px] text-ink-muted flex items-center gap-1.5';
                 const label = document.createElement('span');
-                label.textContent = `Cake Day: ${data.joined_date}`;
+                const formattedJoin = formatLocalDate(data.joined_at_iso, data.joined_date || '');
+                label.textContent = `Cake Day: ${formattedJoin}`;
                 cake.appendChild(label);
                 body.appendChild(cake);
             }

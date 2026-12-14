@@ -213,7 +213,7 @@
                     @endif
                     <p class="text-xs text-ink-muted">
                         @if ($activeBan->expires_at)
-                            Ban expires {{ $activeBan->expires_at->diffForHumans() }} ({{ $activeBan->expires_at->toDayDateTimeString() }}).
+                            Ban expires {{ $activeBan->expires_at->diffForHumans() }} (<time datetime="{{ $activeBan->expires_at->toIso8601String() }}" data-local-time="{{ $activeBan->expires_at->toIso8601String() }}" data-local-format="day-datetime">{{ $activeBan->expires_at->format('M j, Y H:i') }} UTC</time>).
                         @else
                             This ban is permanent.
                         @endif

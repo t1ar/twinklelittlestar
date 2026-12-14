@@ -62,7 +62,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c1.2 1.2 1.2 2.8 0 4-1.2-1.2-1.2-2.8 0-4zM5 12h14v7a2 2 0 01-2 2H7a2 2 0 01-2-2v-7zm2 0V9a2 2 0 012-2h6a2 2 0 012 2v3"/>
                             </svg>
                             <span>Cake Day:</span>
-                            <span class="font-mono text-ink-strong">{{ $profileUser->created_at?->format('M j, Y') }}</span>
+                            <time datetime="{{ $profileUser->created_at?->toIso8601String() }}" data-local-time="{{ $profileUser->created_at?->toIso8601String() }}" data-local-format="date" class="font-mono text-ink-strong">{{ $profileUser->created_at?->format('M j, Y') }}</time>
                         </div>
                     </div>
                 </div>
@@ -243,7 +243,7 @@
 
                     <div class="flex items-center justify-between text-xs text-ink-muted">
                         <span>Cake Day</span>
-                        <span class="font-mono text-ink-strong">{{ $profileUser->created_at?->format('M j, Y') }}</span>
+                        <time datetime="{{ $profileUser->created_at?->toIso8601String() }}" data-local-time="{{ $profileUser->created_at?->toIso8601String() }}" data-local-format="date" class="font-mono text-ink-strong">{{ $profileUser->created_at?->format('M j, Y') }}</time>
                     </div>
                 </div>
             </aside>

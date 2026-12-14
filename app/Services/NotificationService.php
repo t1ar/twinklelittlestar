@@ -265,7 +265,7 @@ class NotificationService
     public function memberBanned(Community $community, User $target, ?string $reason, ?Carbon $expiresAt): void
     {
         $durationText = $expiresAt !== null
-            ? 'until '.$expiresAt->toDayDateTimeString()
+            ? 'until '.$expiresAt->format('M j, Y H:i').' UTC'
             : 'permanently';
 
         $body = $reason !== null && trim($reason) !== ''

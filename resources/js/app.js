@@ -3,6 +3,13 @@ import { registerMessengerStore } from './messages';
 import { registerPollComponents } from './polls';
 import { registerTierListComponents } from './tierlist';
 import { registerCommentComposer } from './comment-composer';
+import { hydrateLocalTimes } from './local-time';
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => hydrateLocalTimes());
+} else {
+    hydrateLocalTimes();
+}
 
 window.Alpine = Alpine;
 

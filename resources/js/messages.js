@@ -23,6 +23,51 @@ function roleBadgeClasses(color) {
     }
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatMessageTime(iso, fallback = '') {
+    if (!iso) {
+        return fallback;
+    }
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) {
+        return fallback;
+    }
+
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    const now = new Date();
+
+    const sameDay =
+        date.getFullYear() === now.getFullYear() &&
+        date.getMonth() === now.getMonth() &&
+        date.getDate() === now.getDate();
+
+    if (sameDay) {
+        return `${hh}:${mm}`;
+    }
+
+    const month = SHORT_MONTHS[date.getMonth()];
+    const day = date.getDate();
+
+    if (date.getFullYear() === now.getFullYear()) {
+        return `${month} ${day}, ${hh}:${mm}`;
+    }
+
+    return `${month} ${day}, ${date.getFullYear()}, ${hh}:${mm}`;
+}
+
+function formatMessageFullTime(iso) {
+    if (!iso) {
+        return '';
+    }
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+    return date.toLocaleString();
+}
+
 export function registerMessengerStore(Alpine) {
     const cfg = window.__TWINKLE_MESSENGER__ || null;
 
@@ -103,6 +148,14 @@ export function registerMessengerStore(Alpine) {
 
         roleBadgeClass(color) {
             return roleBadgeClasses(color);
+        },
+
+        formatMessageTime(msg) {
+            return formatMessageTime(msg?.created_at_iso, msg?.created_at_human || '');
+        },
+
+        formatMessageFullTime(msg) {
+            return formatMessageFullTime(msg?.created_at_iso);
         },
 
         get activeConversation() {
@@ -663,7 +716,7 @@ export function registerMessengerStore(Alpine) {
                     sender_name: message.sender?.name || 'User',
                     is_deleted: Boolean(message.is_deleted),
                     created_at_iso: message.created_at_iso,
-                    created_at_human: message.created_at_human,
+                    created_at_human: 'just now',
                 },
             };
 

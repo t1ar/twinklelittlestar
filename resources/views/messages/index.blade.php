@@ -274,7 +274,7 @@
                                                       :class="$store.messenger.roleBadgeClass(msg.sender.role_badge.color)"
                                                       x-text="msg.sender.role_badge.name"></span>
                                             </template>
-                                            <span class="font-mono text-[10px] text-ink-muted tabular-nums" x-text="msg.created_at_human"></span>
+                                            <span class="font-mono text-[10px] text-ink-muted tabular-nums" :title="$store.messenger.formatMessageFullTime(msg)" x-text="$store.messenger.formatMessageTime(msg)"></span>
                                         </div>
 
                                         <div class="flex items-center gap-1.5"

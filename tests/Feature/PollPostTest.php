@@ -126,6 +126,33 @@ class PollPostTest extends TestCase
             ->assertSessionHasErrors('poll_closes_at');
     }
 
+    public function test_custom_poll_closing_time_converts_from_user_timezone_to_utc(): void
+    {
+        $author = User::factory()->create();
+        $community = $this->createCommunity($author);
+
+        $localClose = now()->addDays(10)->setTimezone('Asia/Jakarta')->setTime(23, 30, 0);
+        $expectedUtc = $localClose->copy()->utc();
+
+        $this->actingAs($author)
+            ->post(route('posts.store', $community), [
+                'title' => 'Timezone Poll',
+                'include_poll' => '1',
+                'poll_duration' => 'custom',
+                'poll_closes_at' => $localClose->format('Y-m-d\TH:i'),
+                'poll_timezone' => 'Asia/Jakarta',
+                'poll_options' => ['Yes', 'No'],
+            ])
+            ->assertRedirect();
+
+        $post = Post::where('title', 'Timezone Poll')->firstOrFail();
+        $this->assertNotNull($post->poll);
+        $this->assertSame(
+            $expectedUtc->format('Y-m-d H:i:00'),
+            $post->poll->closes_at?->copy()->utc()->format('Y-m-d H:i:s'),
+        );
+    }
+
     public function test_single_and_multiple_choice_voting_change_and_retract(): void
     {
         $author = User::factory()->create();

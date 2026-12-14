@@ -51,7 +51,8 @@
                                         @endif
                                     </div>
                                     <p class="font-mono text-[11px] text-ink-muted mt-0.5 tabular-nums">
-                                        {{ $trashed->members_count }} members · {{ $trashed->posts_count }} posts · Purges {{ $trashed->scheduledPurgeAt()?->format('M j, Y') }}
+                                        @php $purgeAt = $trashed->scheduledPurgeAt(); @endphp
+                                        {{ $trashed->members_count }} members · {{ $trashed->posts_count }} posts @if ($purgeAt)· Purges <time datetime="{{ $purgeAt->toIso8601String() }}" data-local-time="{{ $purgeAt->toIso8601String() }}" data-local-format="date">{{ $purgeAt->format('M j, Y') }}</time>@endif
                                     </p>
                                 </div>
                             </div>

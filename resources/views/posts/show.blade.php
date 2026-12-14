@@ -82,7 +82,10 @@
                         <span class="font-mono tabular-nums">{{ $post->created_at->diffForHumans() }}</span>
                         @if ($post->isEdited())
                             <span>·</span>
-                            <span class="font-mono tabular-nums text-ink-muted" title="Edited {{ $post->edited_at->format('M j, Y H:i') }} UTC">
+                            <span class="font-mono tabular-nums text-ink-muted"
+                                  data-local-title="{{ $post->edited_at->toIso8601String() }}"
+                                  data-local-title-prefix="Edited "
+                                  title="Edited {{ $post->edited_at->format('M j, Y H:i') }} UTC">
                                 Edited {{ $post->edited_at->diffForHumans() }}
                             </span>
                         @endif

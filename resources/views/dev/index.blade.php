@@ -122,7 +122,10 @@
                                             {{ 'u/' . $listedUser->username }} · {{ $listedUser->email }}
                                         </div>
                                         <div class="font-mono text-[11px] text-ink-muted tabular-nums mt-0.5">
-                                            {{ $listedUser->posts_count }} posts · {{ $listedUser->comments_count }} comments · Joined {{ $listedUser->created_at?->format('M j, Y') }}
+                                            {{ $listedUser->posts_count }} posts · {{ $listedUser->comments_count }} comments · Joined
+                                            @if ($listedUser->created_at)
+                                                <time datetime="{{ $listedUser->created_at->toIso8601String() }}" data-local-time="{{ $listedUser->created_at->toIso8601String() }}" data-local-format="date">{{ $listedUser->created_at->format('M j, Y') }}</time>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -160,7 +163,11 @@
                             @if ($listedUser->isSiteBanned())
                                 <div class="text-xs text-rose-300 badge-role-rose px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-400/30">
                                     <span class="font-semibold">Banned</span>
-                                    {{ $listedUser->site_ban_expires_at ? 'until '.$listedUser->site_ban_expires_at->format('M j, Y H:i').' UTC' : 'permanently' }}
+                                    @if ($listedUser->site_ban_expires_at)
+                                        until <time datetime="{{ $listedUser->site_ban_expires_at->toIso8601String() }}" data-local-time="{{ $listedUser->site_ban_expires_at->toIso8601String() }}" data-local-format="datetime">{{ $listedUser->site_ban_expires_at->format('M j, Y H:i') }} UTC</time>
+                                    @else
+                                        permanently
+                                    @endif
                                     @if ($listedUser->siteBannedBy)
                                         by {{ 'u/' . $listedUser->siteBannedBy->username }}
                                     @endif
@@ -325,7 +332,9 @@
                                     </p>
                                 @endif
                             </div>
-                            <span class="font-mono text-[11px] text-ink-muted tabular-nums shrink-0" title="{{ $entry->created_at?->toDateTimeString() }}">
+                            <span class="font-mono text-[11px] text-ink-muted tabular-nums shrink-0"
+                                  data-local-title="{{ $entry->created_at?->toIso8601String() }}"
+                                  title="{{ $entry->created_at ? $entry->created_at->toDateTimeString().' UTC' : '' }}">
                                 {{ $entry->created_at?->diffForHumans() }}
                             </span>
                         </div>
@@ -410,7 +419,9 @@
                                 @endif
                             </div>
 
-                            <span class="font-mono text-[11px] text-ink-muted tabular-nums shrink-0" title="{{ $event->created_at?->toDateTimeString() }}">
+                            <span class="font-mono text-[11px] text-ink-muted tabular-nums shrink-0"
+                                  data-local-title="{{ $event->created_at?->toIso8601String() }}"
+                                  title="{{ $event->created_at ? $event->created_at->toDateTimeString().' UTC' : '' }}">
                                 {{ $event->created_at?->diffForHumans() }}
                             </span>
                         </div>

@@ -404,6 +404,8 @@
                                     <option value="custom">Custom date &amp; time</option>
                                 </select>
                                 <div x-show="duration === 'custom'" style="display: none;">
+                                    <input type="hidden" name="poll_timezone" value="{{ old('poll_timezone') }}"
+                                           x-init="$el.value = Intl.DateTimeFormat().resolvedOptions().timeZone || ''" />
                                     <input type="datetime-local" name="poll_closes_at"
                                            value="{{ old('poll_closes_at') }}"
                                            class="block w-full bg-canvas border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong rounded-lg text-xs" />

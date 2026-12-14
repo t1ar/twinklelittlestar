@@ -61,7 +61,11 @@
                             </p>
                         @else
                             <p class="text-[11px] text-amber-400 mt-1">
-                                You can change your u/tag again on {{ $nextUsernameChangeAt?->format('M j, Y') }} ({{ $usernameCooldownDays }} {{ \Illuminate\Support\Str::plural('day', $usernameCooldownDays) }} left).
+                                You can change your u/tag again on
+                                @if ($nextUsernameChangeAt)
+                                    <time datetime="{{ $nextUsernameChangeAt->toIso8601String() }}" data-local-time="{{ $nextUsernameChangeAt->toIso8601String() }}" data-local-format="date">{{ $nextUsernameChangeAt->format('M j, Y') }}</time>
+                                @endif
+                                ({{ $usernameCooldownDays }} {{ \Illuminate\Support\Str::plural('day', $usernameCooldownDays) }} left).
                             </p>
                         @endif
                         <x-input-error :messages="$errors->get('username')" class="mt-1.5" />
@@ -292,7 +296,7 @@
                         </div>
                         <div class="flex items-center justify-between">
                             <span>Cake Day</span>
-                            <span class="font-mono text-ink-strong">{{ $user->created_at?->format('M j, Y') }}</span>
+                            <time datetime="{{ $user->created_at?->toIso8601String() }}" data-local-time="{{ $user->created_at?->toIso8601String() }}" data-local-format="date" class="font-mono text-ink-strong">{{ $user->created_at?->format('M j, Y') }}</time>
                         </div>
                     </div>
 

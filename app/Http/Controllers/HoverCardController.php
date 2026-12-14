@@ -94,6 +94,7 @@ class HoverCardController extends Controller
             'banner_url' => $user->banner_url,
             'bio' => $user->bio,
             'joined_date' => $user->created_at?->format('M j, Y'),
+            'joined_at_iso' => $user->created_at?->toIso8601String(),
             'joined_human' => $user->created_at?->diffForHumans(),
             'posts_count' => $postsQuery->count(),
             'karma' => $user->totalKarma(),
