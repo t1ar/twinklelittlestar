@@ -16,9 +16,9 @@ Platform diskusi komunitas untuk saling berinteraksi dan mengobrol, membuat voti
 - **Autentikasi & Keamanan**: Autentikasi Laravel Breeze, Google OAuth opsional, Lupa Kata Sandi (dengan Dev Mailbox lokal), moderasi konten otomatis (OpenAI `omni-moderation-latest`), serta Konsol Superadmin Developer (`/dev`) dengan pencatatan audit (*audit logging*).
 - **Preferensi UI**: Tema terang/gelap dan preferensi tata letak feed.
 
-## Pengaturan
+## Setup
 
-### Versi Pengembangan Lokal
+### Setup Lokal
 
 ### Prasyarat
 
@@ -28,7 +28,7 @@ Platform diskusi komunitas untuk saling berinteraksi dan mengobrol, membuat voti
 
 > **Penting untuk pengguna Windows/WSL2:** Jangan pernah menjalankan `php`, `composer`, atau `npm` langsung dari Windows (PowerShell, CMD, Laragon). Selalu gunakan `./vendor/bin/sail ...` di dalam WSL2 Ubuntu.
 
-### Pengaturan Cepat (1 Perintah)
+### Script Setup (1 Perintah)
 
 ```bash
 git clone <repo-url> twinklelittlestar
@@ -92,18 +92,21 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app composer:2 install
    ```
 
 ## Tangkapan Layar
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./img/login_dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./img/login_light.png">
-  <img alt="halaman login">
+  <source media="(prefers-color-scheme: dark)" srcset="./imgs/login_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./imgs/login_light.png">
+  <img alt="halaman login" src="./imgs/login_light.png">
 </picture>
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./img/post_dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./img/post_light.png">
-  <img alt="halaman postingan">
+  <source media="(prefers-color-scheme: dark)" srcset="./imgs/post_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./imgs/post_light.png">
+  <img alt="halaman postingan" src="./imgs/post_light.png">
 </picture>
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./img/user_dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./img/user_light.png">
-  <img alt="halaman pengguna">
+  <source media="(prefers-color-scheme: dark)" srcset="./imgs/user_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./imgs/user_light.png">
+  <img alt="halaman pengguna" src="./imgs/user_light.png">
 </picture>

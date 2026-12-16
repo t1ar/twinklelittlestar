@@ -92,18 +92,21 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app composer:2 install
    ```
 
 ## Screenshots
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./img/login_dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./img/login_light.png">
-  <img alt="login page">
+  <source media="(prefers-color-scheme: dark)" srcset="./imgs/login_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./imgs/login_light.png">
+  <img alt="login page" src="./imgs/login_light.png">
 </picture>
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./img/post_dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./img/post_light.png">
-  <img alt="post page">
+  <source media="(prefers-color-scheme: dark)" srcset="./imgs/post_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./imgs/post_light.png">
+  <img alt="post page" src="./imgs/post_light.png">
 </picture>
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./img/user_dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./img/user_light.png">
-  <img alt="user page">
+  <source media="(prefers-color-scheme: dark)" srcset="./imgs/user_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./imgs/user_light.png">
+  <img alt="user page" src="./imgs/user_light.png">
 </picture>
