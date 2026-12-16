@@ -192,7 +192,7 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-[1fr_270px] xl:grid-cols-[1fr_300px] gap-6">
             <div class="space-y-4 min-w-0">
-                <x-feed-toolbar :view-mode="$viewMode" />
+                <x-feed-toolbar :view-mode="$viewMode" :per-page="$perPage" />
 
                 @forelse ($posts as $post)
                     <x-post-card

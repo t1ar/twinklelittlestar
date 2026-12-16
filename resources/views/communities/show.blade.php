@@ -278,7 +278,7 @@
                     </div>
                 @endif
 
-                <x-feed-toolbar :view-mode="$viewMode" />
+                <x-feed-toolbar :view-mode="$viewMode" :per-page="$perPage" />
 
                 @if ($flairs->isNotEmpty())
                     <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">

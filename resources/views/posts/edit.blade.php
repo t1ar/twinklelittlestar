@@ -38,59 +38,14 @@
             <form method="POST"
                   action="{{ route('posts.update', $post) }}"
                   enctype="multipart/form-data"
-                  x-data="{
-                      titleText: @js((string) old('title', $post->title)),
-                      selectedFlairId: @js($initialFlairId),
-                      flairs: @js($flairOptions),
-                      requireFlair: @js($requireFlair),
-                      removedIds: @js($initialRemovedIds),
-                      existingCount: {{ $post->images->count() }},
+                  x-data="postImageComposer({
                       maxFiles: {{ (int) $maxImages }},
                       maxBytes: {{ (int) config('images.max_upload_kb', 5120) * 1024 }},
-                      previews: [],
-                      clientError: '',
-                      get keptCount() {
-                          return Math.max(0, this.existingCount - this.removedIds.length);
-                      },
-                      get remainingSlots() {
-                          return Math.max(0, this.maxFiles - this.keptCount);
-                      },
-                      toggleRemove(id) {
-                          const idx = this.removedIds.indexOf(id);
-                          if (idx === -1) {
-                              this.removedIds.push(id);
-                          } else {
-                              this.removedIds.splice(idx, 1);
-                          }
-                      },
-                      clearPreviews() {
-                          this.previews.forEach(p => URL.revokeObjectURL(p.url));
-                          this.previews = [];
-                      },
-                      handleFiles(event) {
-                          this.clearPreviews();
-                          this.clientError = '';
-                          const files = Array.from(event.target.files || []);
-                          if (files.length > this.remainingSlots) {
-                              this.clientError = 'You can only add ' + this.remainingSlots + ' more image(s) (max ' + this.maxFiles + ' total).';
-                              event.target.value = '';
-                              return;
-                          }
-                          const maxMb = Math.round(this.maxBytes / 1024 / 1024);
-                          for (const file of files) {
-                              if (file.size > this.maxBytes) {
-                                  this.clientError = file.name + ' exceeds the ' + maxMb + ' MB limit.';
-                                  event.target.value = '';
-                                  this.clearPreviews();
-                                  return;
-                              }
-                              this.previews.push({
-                                  name: file.name,
-                                  url: URL.createObjectURL(file),
-                              });
-                          }
-                      }
-                  }"
+                      existingCount: {{ $post->images->count() }},
+                      initialRemovedIds: @js($initialRemovedIds),
+                  })"
+                  @paste.window="handleWindowPaste($event)"
+                  @submit="handleSubmit($event)"
                   class="space-y-5">
                 @csrf
                 @method('PATCH')
@@ -106,7 +61,7 @@
                     </div>
                 @endif
 
-                <div>
+                <div x-data="{ titleText: @js((string) old('title', $post->title)) }">
                     <div class="flex items-center justify-between mb-1">
                         <label for="title" class="block text-sm font-medium text-ink-strong">Title</label>
                         <span class="font-mono text-xs text-ink-muted tabular-nums" x-text="titleText.length + ' / 300'">0 / 300</span>
@@ -117,7 +72,12 @@
                 </div>
 
                 @if ($usableFlairs->isNotEmpty())
-                    <div class="space-y-2">
+                    <div x-data="{
+                             selectedFlairId: @js($initialFlairId),
+                             flairs: @js($flairOptions),
+                             requireFlair: @js($requireFlair),
+                         }"
+                         class="space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="block text-sm font-medium text-ink-strong">Post Flair</span>
                             <span x-show="requireFlair"
@@ -150,8 +110,14 @@
 
                 <div>
                     <label for="body" class="block text-sm font-medium text-ink-strong mb-1">Body</label>
-                    <textarea id="body" name="body" rows="6" placeholder="Write your thoughts..."
+                    <textarea id="body" name="body" rows="6" placeholder="Write your thoughts... (paste images with Ctrl+V)"
                               class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted rounded-lg shadow-sm text-sm">{{ old('body', $post->body) }}</textarea>
+                    <p x-show="pasteNotice"
+                       x-transition.opacity.duration.150ms
+                       style="display: none;"
+                       :class="pasteNoticeIsError ? 'bg-danger/10 text-danger border-danger/40' : 'bg-accent/15 text-accent border-accent/35'"
+                       class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium"
+                       x-text="pasteNotice"></p>
                     <x-input-error :messages="$errors->get('body')" class="mt-2" />
                 </div>
 
@@ -194,19 +160,33 @@
                         <label for="images" class="block text-sm font-medium text-ink-strong">Add New Images (optional)</label>
                         <span class="font-mono text-xs text-ink-muted tabular-nums" x-text="remainingSlots + ' slot(s) available'"></span>
                     </div>
-                    <input id="images" name="images[]" type="file" multiple
-                           accept="image/jpeg,image/png,image/webp"
-                           :disabled="remainingSlots === 0"
-                           @change="handleFiles($event)"
-                           class="block w-full text-sm text-ink-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border file:border-hairline/25 file:text-xs file:font-semibold file:bg-surface-alt file:text-accent hover:file:bg-accent/10 disabled:opacity-50" />
+                    <div @dragover="handleDragOver($event)"
+                         @dragleave="handleDragLeave($event)"
+                         @drop="handleDrop($event)"
+                         :class="isDraggingOver ? 'border-accent bg-accent/10 ring-2 ring-accent/40' : (justHighlighted ? 'border-accent ring-2 ring-accent/40 bg-accent/5' : 'border-hairline/35 bg-surface-alt')"
+                         class="rounded-xl border border-dashed p-4 transition-colors space-y-2">
+                        <input id="images" name="images[]" type="file" multiple
+                               x-ref="fileInput"
+                               accept="image/jpeg,image/png,image/webp"
+                               :disabled="remainingSlots === 0"
+                               @change="pickFiles($event)"
+                               class="block w-full text-sm text-ink-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border file:border-hairline/25 file:text-xs file:font-semibold file:bg-canvas file:text-accent hover:file:bg-accent/10 disabled:opacity-50 cursor-pointer" />
+                        <p class="text-[11px] text-ink-muted">Drag &amp; drop images here, choose files, or press Ctrl+V to paste.</p>
+                    </div>
                     <p x-show="clientError" x-text="clientError" class="text-xs text-danger"></p>
                     <x-input-error :messages="$errors->get('images')" />
                     <x-input-error :messages="$errors->get('images.*')" />
 
-                    <div x-show="previews.length > 0" style="display: none;" class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-                        <template x-for="item in previews" :key="item.name">
-                            <div class="rounded-lg overflow-hidden border border-hairline/25 bg-surface-alt p-1">
+                    <div x-show="items.length > 0" style="display: none;" class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                        <template x-for="item in items" :key="item.id">
+                            <div class="relative rounded-lg overflow-hidden border border-hairline/25 bg-surface-alt p-1">
                                 <img :src="item.url" :alt="item.name" class="w-full h-24 object-cover rounded">
+                                <button type="button"
+                                        @click="removeItem(item.id)"
+                                        aria-label="Remove image"
+                                        class="absolute top-2 right-2 w-6 h-6 rounded-full bg-canvas/90 hover:bg-danger text-ink-strong hover:text-white border border-hairline/30 text-xs font-bold flex items-center justify-center cursor-pointer">
+                                    ✕
+                                </button>
                                 <p class="text-[11px] text-ink-muted truncate mt-1 px-1" x-text="item.name"></p>
                             </div>
                         </template>
@@ -231,7 +211,8 @@
                         Cancel
                     </a>
                     <button type="submit"
-                            class="px-5 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-sm font-bold rounded-lg btn-glow cursor-pointer">
+                            :disabled="isOverLimit"
+                            class="px-5 py-2 bg-accent hover:bg-accent-soft text-accent-ink text-sm font-bold rounded-lg btn-glow cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                         Save Changes
                     </button>
                 </div>

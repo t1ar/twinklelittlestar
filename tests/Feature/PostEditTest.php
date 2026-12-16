@@ -362,4 +362,23 @@ class PostEditTest extends TestCase
 
         $this->assertSame('Safe Title', $post->fresh()->title);
     }
+
+    public function test_edit_post_view_renders_clipboard_paste_composer_hooks(): void
+    {
+        $creator = $this->makeUser('Creator');
+        $community = $this->makeCommunity($creator);
+        $post = $community->posts()->create([
+            'user_id' => $creator->id,
+            'title' => 'Editable Post',
+            'body' => 'Body text',
+            'status' => 'approved',
+        ]);
+
+        $this->actingAs($creator)
+            ->get(route('posts.edit', $post))
+            ->assertOk()
+            ->assertSee('postImageComposer', false)
+            ->assertSee('@paste.window="handleWindowPaste($event)"', false)
+            ->assertSee('x-ref="fileInput"', false);
+    }
 }

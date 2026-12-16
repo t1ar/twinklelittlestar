@@ -12,6 +12,7 @@ use App\Services\PollService;
 use App\Services\ProfileMediaService;
 use App\Services\RecentActivityService;
 use App\Services\VoteService;
+use App\Support\FeedPerPagePreference;
 use App\Support\FeedViewPreference;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -134,6 +135,7 @@ class CommunityController extends Controller
         }
 
         $viewMode = FeedViewPreference::resolve($request);
+        $perPage = FeedPerPagePreference::resolve($request);
         $community->loadCount(['members', 'posts']);
         $isMember = $community->isMember($user);
         $isCreator = $community->isCreator($user);
@@ -194,7 +196,7 @@ class CommunityController extends Controller
                 $postsQuery->where('flair_id', $activeFlair->id);
             }
 
-            $posts = $postsQuery->paginate(15)->withQueryString();
+            $posts = $postsQuery->paginate($perPage)->withQueryString();
 
             if ($user !== null) {
                 $myUnapprovedPosts = $community->posts()
@@ -235,6 +237,7 @@ class CommunityController extends Controller
             'pollPayloads',
             'onlineCount',
             'viewMode',
+            'perPage',
             'rules',
             'links',
             'staff',

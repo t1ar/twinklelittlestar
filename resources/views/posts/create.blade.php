@@ -94,7 +94,12 @@
 
             <form method="POST" action="{{ $formAction }}"
                   enctype="multipart/form-data"
-                  x-data="{ titleText: @js((string) old('title', '')) }"
+                  x-data="postImageComposer({
+                      maxFiles: {{ (int) config('images.max_per_post', 4) }},
+                      maxBytes: {{ (int) config('images.max_upload_kb', 5120) * 1024 }},
+                  })"
+                  @paste.window="handleWindowPaste($event)"
+                  @submit="handleSubmit($event)"
                   class="panel-elevated p-5 sm:p-6 rounded-xl border border-hairline/20 space-y-5">
                 @csrf
 
@@ -160,7 +165,7 @@
                     </div>
                 @endif
 
-                <div>
+                <div x-data="{ titleText: @js((string) old('title', '')) }">
                     <div class="flex items-center justify-between mb-1">
                         <label for="title" class="block text-sm font-medium text-ink-strong">Title</label>
                         <span class="font-mono text-xs text-ink-muted tabular-nums" x-text="titleText.length + ' / 300'">0 / 300</span>
@@ -203,8 +208,14 @@
 
                 <div>
                     <label for="body" class="block text-sm font-medium text-ink-strong mb-1">Body (optional if you add a link or images)</label>
-                    <textarea id="body" name="body" rows="6" placeholder="Write your thoughts..."
+                    <textarea id="body" name="body" rows="6" placeholder="Write your thoughts... (paste images with Ctrl+V)"
                               class="block w-full bg-surface-alt border border-hairline/25 focus:border-accent focus:ring-accent text-ink-strong placeholder-ink-muted rounded-lg shadow-sm text-sm">{{ old('body') }}</textarea>
+                    <p x-show="pasteNotice"
+                       x-transition.opacity.duration.150ms
+                       style="display: none;"
+                       :class="pasteNoticeIsError ? 'bg-danger/10 text-danger border-danger/40' : 'bg-accent/15 text-accent border-accent/35'"
+                       class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium"
+                       x-text="pasteNotice"></p>
                     <x-input-error :messages="$errors->get('body')" class="mt-2" />
                 </div>
 
@@ -215,47 +226,25 @@
                     <x-input-error :messages="$errors->get('url')" class="mt-2" />
                 </div>
 
-                <div x-data="{
-                    maxFiles: {{ (int) config('images.max_per_post', 4) }},
-                    maxBytes: {{ (int) config('images.max_upload_kb', 5120) * 1024 }},
-                    previews: [],
-                    clientError: '',
-                    clearPreviews() {
-                        this.previews.forEach(p => URL.revokeObjectURL(p.url));
-                        this.previews = [];
-                    },
-                    handleFiles(event) {
-                        this.clearPreviews();
-                        this.clientError = '';
-                        const files = Array.from(event.target.files || []);
-                        if (files.length > this.maxFiles) {
-                            this.clientError = 'You can upload at most ' + this.maxFiles + ' images per post.';
-                            event.target.value = '';
-                            return;
-                        }
-                        const maxMb = Math.round(this.maxBytes / 1024 / 1024);
-                        for (const file of files) {
-                            if (file.size > this.maxBytes) {
-                                this.clientError = file.name + ' exceeds the ' + maxMb + ' MB limit.';
-                                event.target.value = '';
-                                this.clearPreviews();
-                                return;
-                            }
-                            this.previews.push({
-                                name: file.name,
-                                url: URL.createObjectURL(file),
-                            });
-                        }
-                    }
-                }">
-                    <label for="images" class="block text-sm font-medium text-ink-strong mb-1.5">
-                        Images (optional, max {{ config('images.max_per_post') }} files, {{ (int) (config('images.max_upload_kb') / 1024) }} MB each, JPEG/PNG/WebP)
-                    </label>
-                    <div class="rounded-xl border border-dashed border-hairline/35 bg-surface-alt p-4">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label for="images" class="block text-sm font-medium text-ink-strong">
+                            Images (optional, max {{ config('images.max_per_post') }} files, {{ (int) (config('images.max_upload_kb') / 1024) }} MB each, JPEG/PNG/WebP)
+                        </label>
+                        <span class="font-mono text-xs text-ink-muted tabular-nums shrink-0" x-text="items.length + ' / ' + maxFiles"></span>
+                    </div>
+                    <div @dragover="handleDragOver($event)"
+                         @dragleave="handleDragLeave($event)"
+                         @drop="handleDrop($event)"
+                         :class="isDraggingOver ? 'border-accent bg-accent/10 ring-2 ring-accent/40' : (justHighlighted ? 'border-accent ring-2 ring-accent/40 bg-accent/5' : 'border-hairline/35 bg-surface-alt')"
+                         class="rounded-xl border border-dashed p-4 transition-colors space-y-2">
                         <input id="images" name="images[]" type="file" multiple
+                               x-ref="fileInput"
                                accept="image/jpeg,image/png,image/webp"
-                               @change="handleFiles($event)"
-                               class="block w-full text-sm text-ink file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-accent file:text-accent-ink hover:file:bg-accent-soft cursor-pointer" />
+                               :disabled="remainingSlots === 0"
+                               @change="pickFiles($event)"
+                               class="block w-full text-sm text-ink file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-accent file:text-accent-ink hover:file:bg-accent-soft cursor-pointer disabled:opacity-50" />
+                        <p class="text-[11px] text-ink-muted">Drag &amp; drop images here, choose files, or press Ctrl+V anywhere in the form to paste.</p>
                     </div>
 
                     <p x-show="clientError" x-text="clientError" class="mt-2 text-sm text-danger"></p>
@@ -264,10 +253,16 @@
                         <x-input-error :messages="$fileErrors" class="mt-1" />
                     @endforeach
 
-                    <div x-show="previews.length > 0" class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <template x-for="item in previews" :key="item.url">
+                    <div x-show="items.length > 0" style="display: none;" class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <template x-for="item in items" :key="item.id">
                             <div class="relative overflow-hidden rounded-lg border border-hairline/25 bg-surface-alt">
                                 <img :src="item.url" :alt="item.name" class="h-28 w-full object-cover" />
+                                <button type="button"
+                                        @click="removeItem(item.id)"
+                                        aria-label="Remove image"
+                                        class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-canvas/90 hover:bg-danger text-ink-strong hover:text-white border border-hairline/30 text-xs font-bold flex items-center justify-center cursor-pointer">
+                                    ✕
+                                </button>
                                 <p x-text="item.name" class="px-2 py-1 text-xs text-ink truncate"></p>
                             </div>
                         </template>
@@ -418,6 +413,9 @@
                     {{-- Tier List Builder --}}
                     <div x-show="includeTierlist && tierlistsAllowed"
                          style="display: none;"
+                         data-tierlist-builder
+                         tabindex="-1"
+                         @paste="handlePaste($event)"
                          x-data="tierListBuilder({
                             initialTiers: @js($initialTiers),
                             initialItems: @js($initialItems),
@@ -427,7 +425,7 @@
                             colors: @js($tierColors),
                             limits: @js($tierlistLimits),
                          })"
-                         class="rounded-xl border border-hairline/25 bg-surface-alt/70 p-4 sm:p-5 space-y-4">
+                         class="rounded-xl border border-hairline/25 bg-surface-alt/70 p-4 sm:p-5 space-y-4 focus:outline-none focus:ring-1 focus:ring-accent/40">
                         <input type="hidden"
                                name="tierlist_payload"
                                :value="(includeTierlist && tierlistsAllowed) ? serializedPayload : ''"
@@ -659,7 +657,7 @@
                                     </div>
                                 </template>
                                 <span x-show="unrankedItems.length === 0" class="text-xs text-ink-muted italic">
-                                    Add text cards or image tiles above, then drag or tap to place them into tiers.
+                                    Add text cards or image tiles above, paste images with Ctrl+V while focused here, or drop image files.
                                 </span>
                             </div>
                         </div>

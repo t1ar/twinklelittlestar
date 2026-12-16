@@ -2,7 +2,7 @@
     <div class="py-6 sm:py-8 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-[1fr_270px] xl:grid-cols-[1fr_300px] gap-6">
         <div class="space-y-4 min-w-0">
             <!-- Stitch Feed Toolbar -->
-            <x-feed-toolbar :view-mode="$viewMode" :show-feed-tabs="true" :active-feed="$activeFeed" />
+            <x-feed-toolbar :view-mode="$viewMode" :show-feed-tabs="true" :active-feed="$activeFeed" :per-page="$perPage" />
 
             @forelse ($posts as $post)
                 <x-post-card

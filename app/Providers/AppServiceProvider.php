@@ -11,6 +11,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
@@ -31,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Paginator::defaultView('vendor.pagination.twinkle');
+        Paginator::defaultSimpleView('vendor.pagination.simple-twinkle');
+
         RateLimiter::for('post-create', function (Request $request) {
             return Limit::perMinute((int) config('images.post_throttle_per_minute', 10))
                 ->by($request->user()?->id ?: $request->ip());

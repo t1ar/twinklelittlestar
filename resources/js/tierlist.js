@@ -1,3 +1,5 @@
+import { ALLOWED_IMAGE_TYPES, extractClipboardImageFiles } from './post-image-composer';
+
 const TIER_COLOR_CLASSES = {
     red: 'bg-rose-500/90 text-white border-rose-400/40',
     orange: 'bg-orange-500/90 text-white border-orange-400/40',
@@ -222,9 +224,25 @@ export function registerTierListComponents(Alpine) {
         },
 
         async handleImageFiles(event) {
-            this.clientError = '';
             const files = Array.from(event.target.files || []);
             event.target.value = '';
+            await this.processImageFiles(files, { fromPaste: false, targetTierClientId: null });
+        },
+
+        handlePaste(event) {
+            const files = extractClipboardImageFiles(event);
+            if (files.length === 0) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            this.processImageFiles(files, { fromPaste: true, targetTierClientId: null });
+        },
+
+        async processImageFiles(rawFiles, { fromPaste = false, targetTierClientId = null } = {}) {
+            this.clientError = '';
+            const files = Array.from(rawFiles || []);
             if (!files.length) {
                 return;
             }
@@ -233,6 +251,10 @@ export function registerTierListComponents(Alpine) {
             const maxMb = Math.round(maxBytes / 1024 / 1024);
 
             for (const rawFile of files) {
+                if (!ALLOWED_IMAGE_TYPES.includes(rawFile.type)) {
+                    this.clientError = 'Only JPEG, PNG, and WebP images are allowed.';
+                    continue;
+                }
                 if (this.items.length >= this.limits.maxItems) {
                     this.clientError = `Maximum ${this.limits.maxItems} items allowed.`;
                     break;
@@ -242,26 +264,29 @@ export function registerTierListComponents(Alpine) {
                     break;
                 }
                 if (rawFile.size > maxBytes * 2) {
-                    this.clientError = `${rawFile.name} is too large (max ${maxMb} MB).`;
+                    this.clientError = `${rawFile.name || 'Pasted image'} is too large (max ${maxMb} MB).`;
                     continue;
                 }
 
                 const processed = await downscaleTileFile(rawFile, 480);
                 if (processed.size > maxBytes) {
-                    this.clientError = `${rawFile.name} exceeds the ${maxMb} MB tile limit.`;
+                    this.clientError = `${rawFile.name || 'Pasted image'} exceeds the ${maxMb} MB tile limit.`;
                     continue;
                 }
 
                 const uploadKey = makeId('u');
                 this.uploadFiles.set(uploadKey, processed);
 
-                const baseName = rawFile.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+                const isGenericPasteName = fromPaste && (!rawFile.name || /^(image|clipboard|pasted)(\.[^.]+)?$/i.test(rawFile.name));
+                const baseName = isGenericPasteName
+                    ? ''
+                    : rawFile.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
                 const previewUrl = URL.createObjectURL(processed);
 
                 const item = {
                     id: makeId('item'),
                     label: baseName.slice(0, 80),
-                    tier_client_id: null,
+                    tier_client_id: targetTierClientId || null,
                     preview_url: previewUrl,
                     upload_key: uploadKey,
                     source_item_id: null,
@@ -347,12 +372,20 @@ export function registerTierListComponents(Alpine) {
             event.preventDefault();
             this.dragOverTierId = tierClientId;
             if (event.dataTransfer) {
-                event.dataTransfer.dropEffect = 'move';
+                event.dataTransfer.dropEffect = this.draggingItemId ? 'move' : 'copy';
             }
         },
 
         onDropOnTier(event, tierClientId) {
             event.preventDefault();
+            if (!this.draggingItemId && event.dataTransfer?.files?.length > 0) {
+                this.dragOverTierId = undefined;
+                this.processImageFiles(event.dataTransfer.files, {
+                    fromPaste: false,
+                    targetTierClientId: tierClientId || null,
+                });
+                return;
+            }
             const itemId = this.draggingItemId || event.dataTransfer?.getData('text/plain');
             this.draggingItemId = null;
             this.dragOverTierId = undefined;

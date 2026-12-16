@@ -225,4 +225,27 @@ class PostImageUploadTest extends TestCase
         Storage::disk('public')->assertExists($image->path);
         Storage::disk('public')->assertExists($image->thumb_path);
     }
+
+    public function test_create_post_views_render_clipboard_paste_and_tierlist_composer_hooks(): void
+    {
+        [$user, $community] = $this->createUserAndCommunity();
+
+        $this->actingAs($user)
+            ->get(route('posts.create', $community))
+            ->assertOk()
+            ->assertSee('postImageComposer', false)
+            ->assertSee('@paste.window="handleWindowPaste($event)"', false)
+            ->assertSee('x-ref="fileInput"', false)
+            ->assertSee('data-tierlist-builder', false)
+            ->assertSee('@paste="handlePaste($event)"', false);
+
+        $this->actingAs($user)
+            ->get(route('posts.create.global'))
+            ->assertOk()
+            ->assertSee('postImageComposer', false)
+            ->assertSee('@paste.window="handleWindowPaste($event)"', false)
+            ->assertSee('x-ref="fileInput"', false)
+            ->assertSee('data-tierlist-builder', false)
+            ->assertSee('@paste="handlePaste($event)"', false);
+    }
 }

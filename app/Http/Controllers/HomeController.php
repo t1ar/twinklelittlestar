@@ -7,6 +7,7 @@ use App\Models\Post;
 use App\Services\PollService;
 use App\Services\RecentActivityService;
 use App\Services\VoteService;
+use App\Support\FeedPerPagePreference;
 use App\Support\FeedViewPreference;
 use Illuminate\Http\Request;
 
@@ -16,6 +17,7 @@ class HomeController extends Controller
     {
         $user = auth()->user();
         $viewMode = FeedViewPreference::resolve($request);
+        $perPage = FeedPerPagePreference::resolve($request);
         $requestedFeed = (string) $request->query('feed', 'latest');
         $activeFeed = ($user !== null && $requestedFeed === 'followed') ? 'followed' : 'latest';
 
@@ -79,7 +81,7 @@ class HomeController extends Controller
             }
         }
 
-        $posts = $postsQuery->paginate(15)->withQueryString();
+        $posts = $postsQuery->paginate($perPage)->withQueryString();
 
         $recentPosts = $recentActivity->recentPosts($user, 5);
         $postVotes = $votes->userVotesFor($user, Post::class, $posts->getCollection()->pluck('id')->all());
@@ -92,6 +94,7 @@ class HomeController extends Controller
             'pollPayloads',
             'bannedCommunityIds',
             'viewMode',
+            'perPage',
             'activeFeed',
             'hasFollowedCommunities',
         ));

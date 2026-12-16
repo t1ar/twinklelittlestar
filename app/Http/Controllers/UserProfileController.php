@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\UserBlock;
 use App\Services\PollService;
 use App\Services\VoteService;
+use App\Support\FeedPerPagePreference;
 use App\Support\FeedViewPreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class UserProfileController extends Controller
     {
         $viewer = auth()->user();
         $viewMode = FeedViewPreference::resolve($request);
+        $perPage = FeedPerPagePreference::resolve($request);
         $bannedCommunityIds = [];
 
         $postsQuery = Post::query()
@@ -39,7 +41,7 @@ class UserProfileController extends Controller
 
         $this->applyVisibilityFilter($postsQuery, $viewer, $bannedCommunityIds);
 
-        $posts = $postsQuery->paginate(15);
+        $posts = $postsQuery->paginate($perPage)->withQueryString();
         $postVotes = $votes->userVotesFor($viewer, Post::class, $posts->getCollection()->pluck('id')->all());
         $pollPayloads = $polls->presentForPosts($posts->getCollection(), $viewer);
         $totalKarma = $user->totalKarma();
@@ -57,6 +59,7 @@ class UserProfileController extends Controller
             'profileUser' => $user,
             'posts' => $posts,
             'viewMode' => $viewMode,
+            'perPage' => $perPage,
             'postVotes' => $postVotes,
             'pollPayloads' => $pollPayloads,
             'bannedCommunityIds' => $bannedCommunityIds,

@@ -3,6 +3,7 @@ import { registerMessengerStore } from './messages';
 import { registerPollComponents } from './polls';
 import { registerTierListComponents } from './tierlist';
 import { registerCommentComposer } from './comment-composer';
+import { registerPostImageComposer } from './post-image-composer';
 import { hydrateLocalTimes } from './local-time';
 
 if (document.readyState === 'loading') {
@@ -17,6 +18,7 @@ registerMessengerStore(Alpine);
 registerPollComponents(Alpine);
 registerTierListComponents(Alpine);
 registerCommentComposer(Alpine);
+registerPostImageComposer(Alpine);
 
 Alpine.data('voteControl', ({ url, initialScore, initialVote }) => ({
     score: Number(initialScore) || 0,

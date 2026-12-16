@@ -23,7 +23,9 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 if ! docker info >/dev/null 2>&1; then
-    echo "Error: Docker daemon is not running. Start Docker Desktop / Docker Engine first." >&2
+    echo "Error: Docker daemon is not running (or not reachable from WSL)." >&2
+    echo "Tip: Start Docker Desktop first. On Windows/WSL2, also check Docker Desktop" >&2
+    echo "     Settings -> Resources -> WSL integration and enable this Ubuntu distro." >&2
     exit 1
 fi
 
@@ -67,7 +69,15 @@ if [[ ! -x ./vendor/bin/sail ]]; then
 fi
 
 echo "==> Starting Laravel Sail containers..."
-./vendor/bin/sail up -d
+if ! ./vendor/bin/sail up -d; then
+    echo >&2
+    echo "Error: Failed to build or start Laravel Sail containers." >&2
+    echo "Tip: If the build failed on a DNS/curl step (e.g. 'Could not resolve host' or exit code 127)," >&2
+    echo "     add '\"dns\": [\"1.1.1.1\", \"8.8.8.8\"]' in Docker Desktop -> Settings -> Docker Engine" >&2
+    echo "     (or set your Windows/VM IPv4 DNS to 1.1.1.1 / 8.8.8.8), then apply & restart." >&2
+    echo "     Run './vendor/bin/sail build --progress=plain' to inspect the full build output." >&2
+    exit 1
+fi
 
 DB_USERNAME="$(read_env DB_USERNAME sail)"
 DB_DATABASE="$(read_env DB_DATABASE twinklelittlestar)"
